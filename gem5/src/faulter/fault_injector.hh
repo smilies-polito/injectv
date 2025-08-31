@@ -17,6 +17,7 @@
 #include <string>
 #include "arch/riscv/regs/int.hh"
 #include "arch/riscv/regs/float.hh"
+#include "cpu/base.hh"
 
 namespace gem5{
 
@@ -25,7 +26,7 @@ struct RegisterFault {
 	//For now transient fault
 	RegId regNumberTarget; //fault target register
 	int numBitFault; //Number of bits to fault -> random ??
-	int tickStart;
+	Tick tickStart;
 	int bitIndex;
 	std::string regClassName;
 //	int tickInterval; //Do not need this 
@@ -94,9 +95,9 @@ class FaultInjector : public gem5::SimObject
 		std::vector<std::unique_ptr<FaultEvent>> events;
 
 		std::vector<RegisterFault> faultListBuilder(int numFaults,
-                                            int firstDelay,
-                                            int tickStart,
-                                            int delay,
+                                            Tick firstDelay,
+                                            Tick tickStart,
+                                            Tick delay,
                                             int numBits);
 		
 };

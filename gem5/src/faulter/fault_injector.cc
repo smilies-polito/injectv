@@ -17,6 +17,8 @@
 #include <vector>
 #include "arch/riscv/regs/int.hh"
 #include "arch/riscv/regs/float.hh"
+#include "base/trace.hh"
+#include "debug/Faulter.hh"
 
 using gem5::RegId;
 using gem5::RegClass;
@@ -29,6 +31,8 @@ namespace gem5
 FaultInjector::FaultInjector(const FaultInjectorParams &params) : SimObject(params)
 {
     rng.seed(params.seed);
+
+    ctx = params.cpu->getContext(0);
 
     auto faultList = faultListBuilder(params.num_faults,
                                       params.first_delay,
@@ -49,9 +53,9 @@ FaultInjector::FaultInjector(const FaultInjectorParams &params) : SimObject(para
 void FaultInjector::executeFault(const RegisterFault &fault)
 {
     // Store the fault configuration
-     DPRINTF(DebugPrintf, "Injecting fault at tick=%llu reg=%d bits=%d\n",
-            fault.tickStart, fault.regNumberTarget, fault.numBitFault);
-    
+     DPRINTF(Faulter, "Injecting fault at tick %llu: reg=%s:%d bit=%d\n",
+            curTick(), fault.regClassName, fault.regNumberTarget, fault.bitIndex);
+
     flipBit(fault.regNumberTarget, fault.regClassName, fault.bitIndex);
 }
 
@@ -126,12 +130,12 @@ std::tuple<RegId, std::string> mapGlobalIndexToReg(int idx)
  *                    if >1; single bit flip if 1).
  * @return            List of generated `RegisterFault` objects.
  */
-std::vector<RegisterFault> FaultInjector::faultListBuilder(int numFaults, int firstDelay, int tickStart, int delay, int numBits)
+std::vector<RegisterFault> FaultInjector::faultListBuilder(int numFaults, Tick firstDelay, Tick tickStart, Tick delay, int numBits)
 {
     std::vector<RegisterFault> faults;
     // Initial tick time
-    int currentTick = tickStart + firstDelay;
-
+    Tick currentTick = tickStart + firstDelay;
+    DPRINTF(Faulter,"Setted tick start with delay: %d\n",currentTick);
     std::uniform_int_distribution<int> regDist(0, MAXNUMREGS - 1);
     std::uniform_int_distribution<int> bitDist(0, MAXREGSIZE - 1);
 

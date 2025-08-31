@@ -13,3 +13,4 @@ class FaultInjector(SimObject):
     delay = Param.Tick("Interval between consecutive faults")
     num_bits = Param.Int("Number of bits per fault")
     seed = Param.Int("RNG seed")
+    cpu = Param.BaseCPU("CPU to extract the thread context from")
