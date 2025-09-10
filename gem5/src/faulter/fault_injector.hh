@@ -63,6 +63,7 @@ class FaultInjector : public gem5::SimObject
 		void initPreciseFaulter(const FaultObject & obj, double precision, ThreadContext *ctx);//Precise mode TODO add
 
 		void flipBit(RegId idx, std::string regClass, int bitIndex);
+		void flipMultiBit(gem5::RegId idx, int bitIndex, int numFaults);
 
 		void startup() override; //needed for event processing callled when sym start
 		void executeFault(const RegisterFault &fault);

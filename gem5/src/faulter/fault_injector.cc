@@ -13,6 +13,7 @@
 #include "sim/sim_object.hh"
 #include <memory>
 #include <random>
+#include <stdexcept>
 #include <tuple>
 #include <vector>
 #include "arch/riscv/regs/int.hh"
@@ -53,10 +54,15 @@ FaultInjector::FaultInjector(const FaultInjectorParams &params) : SimObject(para
 void FaultInjector::executeFault(const RegisterFault &fault)
 {
     // Store the fault configuration
-     DPRINTF(Faulter, "Injecting fault at tick %llu: reg=%s:%d bit=%d\n",
-            curTick(), fault.regClassName, fault.regNumberTarget, fault.bitIndex);
+     DPRINTF(Faulter, "Injecting fault at tick %llu: reg=%s:%d bit=%d numBits=%d\n",
+            curTick(), fault.regClassName, fault.regNumberTarget, fault.bitIndex, fault.numBitFault);
 
-    flipBit(fault.regNumberTarget, fault.regClassName, fault.bitIndex);
+    if (fault.numBitFault == 1 ) {
+        flipBit(fault.regNumberTarget, fault.regClassName, fault.bitIndex);
+    }
+    else {
+        flipMultiBit(fault.regNumberTarget, fault.bitIndex, fault.numBitFault);
+    }
 }
 
 /* Override for startup() executed when the simulation starts
@@ -85,6 +91,62 @@ void FaultInjector::flipBit(gem5::RegId idx, std::string regClass, int bitIndex 
     this->ctx->setReg(idx, value); //Update the register content with the target bit flipped
     return;
 }
+
+ /* Multi bit flip function:
+  * Params : RegId, bitIndex
+  * RegId is used as primary id 
+  * bitIndex is the index of the first bit to flip, for multibit faults we use this as the first then move to the right, we only do consecutive bits
+  */
+
+void FaultInjector::flipMultiBit(gem5::RegId idx, int bitIndex, int numFaults) 
+{
+    if (numFaults > 8) {
+        throw std::out_of_range("Max number of bitflips reached for single register");
+    }
+
+    unsigned int regWidth = sizeof(RegVal) * 8;  // bits per register
+    int remainingFlips = numFaults;
+    int currentBit = bitIndex;
+    gem5::RegId currentIdx = idx;
+
+    while (remainingFlips > 0) {
+        // how many bits fit into this register starting at currentBit
+        int startPos = currentBit % regWidth;
+        int bitsLeftInReg = regWidth - startPos;
+        int flipsThisReg = std::min(remainingFlips, bitsLeftInReg);
+
+        // build the full mask in one go
+        RegVal mask;
+        if (flipsThisReg == regWidth) {
+            // special case: flip entire register
+            mask = ~RegVal(0);
+        } else {
+            mask = (((RegVal(1) << flipsThisReg) - 1) << startPos);
+        }
+
+        // read-modify-write once
+        RegVal value = this->ctx->getReg(currentIdx);
+        value ^= mask;
+        this->ctx->setReg(currentIdx, value);
+
+        // update counters
+        remainingFlips -= flipsThisReg;
+        currentBit += flipsThisReg;
+
+        // if more flips left, move to next register if possible
+        if (remainingFlips > 0) {
+            //int nextIndex = currentIdx.index() + 1;
+            //currentIdx = gem5::RegId(currentIdx.classValue(), nextIndex);
+            // TODO find a way to go to the next register (not out of class)
+            //currentBit = 0;
+            DPRINTF(Faulter, "Flipped bits out of max reg size tick=%llu rem=%d\n",
+            curTick(), remainingFlips);
+
+        }
+    }
+}
+
+
 
 /* Mapper function to map regId (global) -> regClass + regId ( for that class )
 * Maps all possible classes of regs for RISCV ISA 
