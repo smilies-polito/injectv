@@ -7,10 +7,13 @@ class FaultInjector(SimObject):
     cxx_class = "gem5::FaultInjector"
 
     # Match exactly what's in FaultInjectorParams
+    mode = Param.Int("Mode of operation")
     num_faults = Param.Int("Number of faults to generate")
     first_delay = Param.Tick("Delay before first fault")
     tick_start = Param.Tick("Base tick time reference")
     delay = Param.Tick("Interval between consecutive faults")
+    reg_target = Param.String("Register name")
+    bit_index = Param.Int("Target bit / Targert start bit")
     num_bits = Param.Int("Number of bits per fault")
     seed = Param.Int("RNG seed")
     cpu = Param.BaseCPU("CPU to extract the thread context from")

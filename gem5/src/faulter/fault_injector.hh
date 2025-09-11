@@ -55,7 +55,7 @@ class FaultInjector : public gem5::SimObject
 {
 
 	public:
-		enum class Mode { Random, Precise }; //To specify mode -> different init functions 
+		enum class Mode { Random, Precise }; //To specify mode -> different init functions  //TODO remove
 
 		FaultInjector(const FaultInjectorParams &params);
 
@@ -100,6 +100,13 @@ class FaultInjector : public gem5::SimObject
                                             Tick tickStart,
                                             Tick delay,
                                             int numBits);
+		std::vector<RegisterFault> preciseFaultListBuilder(int numFaults, 
+						     Tick tickStart, 
+						     Tick delay, 
+						     std::string regTarget, 
+						     int bitIndex, 
+						     int numBits);
+
 		
 };
 }

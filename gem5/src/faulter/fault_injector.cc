@@ -20,32 +20,59 @@
 #include "arch/riscv/regs/float.hh"
 #include "base/trace.hh"
 #include "debug/Faulter.hh"
+#include "string"
 
 using gem5::RegId;
 using gem5::RegClass;
 
-
 namespace gem5
 {
 
-
-FaultInjector::FaultInjector(const FaultInjectorParams &params) : SimObject(params)
+FaultInjector::FaultInjector(const FaultInjectorParams &params) 
+    : SimObject(params)
 {
-    rng.seed(params.seed);
+    // Prep for mode 2: no fault list builder -> just send 1 fault in target 
+    // 1) get fault from param 
+    // 2) add to events and done ??
 
-    ctx = params.cpu->getContext(0);
+    rng.seed(params.seed); // Seed for random generator
+    ctx = params.cpu->getContext(0); // Context for injection of fault
 
-    auto faultList = faultListBuilder(params.num_faults,
-                                      params.first_delay,
-                                      params.tick_start,
-                                      params.delay,
-                                      params.num_bits);
+    std::vector<RegisterFault> faultList;
+
+    switch (params.mode) {
+        case 1:
+            // Configurable: can still send multiple faults in target locations
+            faultList = preciseFaultListBuilder(
+                params.num_faults,   // multiple faults in one run
+                params.tick_start,   // first tick target
+                params.delay,        // delay for second fault
+                params.reg_target,
+                params.bit_index,
+                params.num_bits
+            );
+            break;
+
+        case 2:
+            faultList = faultListBuilder(
+                params.num_faults,
+                params.first_delay,
+                params.tick_start,
+                params.delay,
+                params.num_bits
+            );
+            break;
+
+        default:
+            throw std::runtime_error(
+                "FaultInjector: unexpected mode " + std::to_string(params.mode)
+            );
+    }
+
     for (auto &rf : faultList) {
-        events.emplace_back(std::make_unique<FaultEvent>(this,rf)); //Create an event for each fault
+        events.emplace_back(std::make_unique<FaultEvent>(this, rf));
     }
 }
-
-
 
 /* Function called when the event is executed that will actually inject the fault
  *
@@ -146,8 +173,6 @@ void FaultInjector::flipMultiBit(gem5::RegId idx, int bitIndex, int numFaults)
     }
 }
 
-
-
 /* Mapper function to map regId (global) -> regClass + regId ( for that class )
 * Maps all possible classes of regs for RISCV ISA 
 * as contigous array, when called i can convert from index to class 
@@ -176,6 +201,49 @@ std::tuple<RegId, std::string> mapGlobalIndexToReg(int idx)
     throw std::out_of_range("Global register index out of range.");
 }
 
+/* Mapper function to map a register name string ("r3", "f7", etc.)
+ * into the corresponding gem5 RegId.
+ *
+ * Supports: 
+ *   - Integer registers: "rN" or "xN"
+ *   - Floating point registers: "fN"
+ * Extend with more prefixes for other regClasses if needed.
+ */
+RegId mapNameToRegId(const std::string &regName)
+{
+    using namespace gem5::RiscvISA;
+
+    if (regName.empty())
+        throw std::invalid_argument("Empty register name");
+
+    char prefix = regName[0];
+    int regNum = -1;
+
+    try {
+        regNum = std::stoi(regName.substr(1)); // part after prefix
+    } catch (const std::exception &e) {
+        throw std::invalid_argument("Invalid register name: " + regName);
+    }
+
+    switch (prefix) {
+        case 'r': // or "xN" for integer regs
+        case 'x':
+            if (regNum < 0 || regNum >= intRegClass.numRegs()) {
+                throw std::out_of_range("Integer register out of range: " + regName);
+            }
+            return intRegClass[regNum];
+
+        case 'f':
+            if (regNum < 0 || regNum >= floatRegClass.numRegs()) {
+                throw std::out_of_range("Float register out of range: " + regName);
+            }
+            return floatRegClass[regNum];
+
+        default:
+            throw std::invalid_argument("Unsupported register class prefix: " + std::string(1, prefix));
+    }
+}
+
 /**
  * @brief Builds a list of randomly generated transient register faults.
  *
@@ -192,6 +260,7 @@ std::tuple<RegId, std::string> mapGlobalIndexToReg(int idx)
  *                    if >1; single bit flip if 1).
  * @return            List of generated `RegisterFault` objects.
  */
+
 std::vector<RegisterFault> FaultInjector::faultListBuilder(int numFaults, Tick firstDelay, Tick tickStart, Tick delay, int numBits)
 {
     std::vector<RegisterFault> faults;
@@ -224,6 +293,23 @@ std::vector<RegisterFault> FaultInjector::faultListBuilder(int numFaults, Tick f
     return faults;
 }
 
+std::vector<RegisterFault> FaultInjector::preciseFaultListBuilder(int numFaults, Tick tickStart, Tick delay, std::string regTarget, int bitIndex, int numBits)
+{
+    std::vector<RegisterFault> faults;
+
+    Tick currentTick = tickStart;
+
+    for (int i = 0; i< numFaults; i++) {
+        RegisterFault rf;
+
+        rf.tickStart = currentTick;
+        currentTick = currentTick + delay;
+        rf.regNumberTarget = mapNameToRegId(regTarget);
+        rf.bitIndex = bitIndex;
+        rf.numBitFault = numBits;
+    }
+    return faults;
+}
 
 
 } // namespace gem5
