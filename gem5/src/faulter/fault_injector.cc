@@ -53,7 +53,7 @@ FaultInjector::FaultInjector(const FaultInjectorParams &params)
             );
             break;
 
-        case 2:
+        case 0:
             faultList = faultListBuilder(
                 params.num_faults,
                 params.first_delay,
