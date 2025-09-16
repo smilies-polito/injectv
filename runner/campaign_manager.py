@@ -37,125 +37,205 @@ Example workflows:
 """
 import argparse
 import os
-import shutil
+import sys
 import subprocess
 import time
 import json
 import uuid
-from concurrent.futures import ThreadPoolExecutor, as_completed
+import multiprocessing as mp
+import functools
 
 import attack_parser as ap
 
-def run_gem5_subprocess(gem5_bin, script, script_args, outdir, timeout=None, quiet=False, extra_gem5_opts=None):
-    """
-    Launch gem5 subprocess for the given script and args.
 
-    Important: put --outdir BEFORE the script so the gem5 binary itself uses the outdir.
-    Returns (returncode, elapsed_seconds, message).
-
-    - gem5_bin: path to gem5 binary
-    - script: absolute path to the python script to run under gem5
-    - script_args: list of args for the python script (do NOT include --outdir here)
-    - outdir: desired gem5 output folder (will be created/cleaned)
-    - timeout: seconds or None
-    - quiet: if True, do NOT stream console output to terminal (log only)
+def run_gem5_subprocess(instance_args, instance_id, gem5_bin, script, script_args, outdir_base, timeout, extra_gem5_opts=None):
     """
+    Launches a gem5 subprocess and returns the result code, output, and elapsed time.
+    """
+    start_time = time.time()
+
+    timeout_val = 2 * timeout
+    print(f"[campaign] Starting instance {instance_id}")
+
     if extra_gem5_opts is None:
         extra_gem5_opts = []
-    # Canonicalize outdir path
-    outdir = os.path.abspath(outdir)
 
-    # Remove any --outdir tokens from script_args (handle both "--outdir X" and "--outdir=X")
-    filtered_script_args = []
-    skip_next = False
-    for a in script_args:
-        if skip_next:
-            skip_next = False
-            continue
-        if a == "--outdir":
-            skip_next = True
-            continue
-        if a.startswith("--outdir="):
-            continue
-        filtered_script_args.append(a)
-
-    # Build the command so the gem5 binary receives --outdir before the script
-    cmd = [gem5_bin] + ["--outdir", outdir] + extra_gem5_opts + [script] + script_args 
-    env = os.environ.copy()
-
-    # Ensure outdir exists and is empty (gem5 will also populate it)
-    if os.path.exists(outdir):
-        shutil.rmtree(outdir)
+    outdir = os.path.join(outdir_base, f"instance_{instance_id}")
     os.makedirs(outdir, exist_ok=True)
 
-    print(f"[manager] Running: {' '.join(cmd)} (outdir={outdir})")
-    start = time.time()
-    log_path = os.path.join(outdir, "gem5_run_output.txt")
+    log_file_path = os.path.join(outdir, "gem5_output.log")
+
+    instance_cmd_args = []
+    for key, value in instance_args.items():
+        instance_cmd_args.append(f"--{key.replace('_', '-')}")
+        instance_cmd_args.append(str(value))
+
+    cmd = [gem5_bin] + ["--outdir", outdir] + extra_gem5_opts + [script] + script_args + instance_cmd_args
+    print(f"[manager] Running: {' '.join(cmd)}")
 
     try:
-        with open(log_path, "w") as logfile:
-            proc = subprocess.Popen(
-                cmd,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT,
-                env=env,
-                text=True,
-                bufsize=1,
-            )
+        result = subprocess.run(
+            cmd,
+            capture_output=True,
+            text=True,
+            timeout=timeout_val
+        )
+        end_time = time.time()
+        elapsed_time = end_time - start_time
 
-            # Stream to terminal unless quiet is True
-            if not quiet:
-                for line in iter(proc.stdout.readline, ''):
-                    print(line, end="")      # live terminal
-                    logfile.write(line)
-                    logfile.flush()
-            else:
-                # Still consume the stream and write to logfile to avoid blocking
-                for line in iter(proc.stdout.readline, ''):
-                    logfile.write(line)
-                    logfile.flush()
+        # Save the combined stdout and stderr to the log file
+        with open(log_file_path, "w") as f:
+            f.write("--- STDOUT ---\n")
+            f.write(result.stdout)
+            f.write("\n--- STDERR ---\n")
+            f.write(result.stderr)
 
-            proc.wait(timeout=timeout)
-            elapsed = time.time() - start
-            return proc.returncode, elapsed, f"Output saved in {log_path}"
+        if result.returncode == 0:
+            res = ap.parserAttack(outdir)
+            print(f"Instance {instance_id} finished. Result code: {res}")
+            return res, elapsed_time, result.stdout
+        else:
+            print(f"Instance {instance_id} failed with code {result.returncode} error: {result.stderr}")
+            return "CRASH", elapsed_time, result.stderr
 
     except subprocess.TimeoutExpired:
-        elapsed = time.time() - start
-        proc.kill()
-        return -1, elapsed, "TIMEOUT"
+        end_time = time.time()
+        elapsed_time = end_time - start_time
+        print(f"Instance {instance_id} timed out after {timeout_val} seconds")
+        with open(log_file_path, "w") as f:
+            f.write(f"Simulation timed out after {timeout_val} seconds.")
+        return "TIMEOUT", elapsed_time, ""
+    except FileNotFoundError:
+        end_time = time.time()
+        elapsed_time = end_time - start_time
+        raise Exception("gem5 executable not found")
 
-    except Exception as e:
-        elapsed = time.time() - start
-        with open(log_path, "a") as logfile:
-            logfile.write(f"ERROR launching gem5: {e}\n")
-        return -2, elapsed, str(e)
+
+def make_run_outdir(prefix):
+    runid = uuid.uuid4().hex[:8]
+    return os.path.join(prefix, runid)
+
+def run_random_campaign(args, gem5_bin, golden_time_seconds):
+    """
+    Orchestrates the parallel execution of gem5 simulations, collecting results including duration.
+    """
+    tasks = []
+    base_seed = args.seed if args.seed != 0 else int(time.time())
+
+    for i in range(args.num_sims):
+        fault_args = {
+            "mode": 0,
+            "num-faults": args.num_faults,
+            "first-delay": args.first_delay,
+            "tick-start": args.tick_start,
+            "delay": args.delay,
+            "num-bits": args.num_bits,
+            "seed": base_seed + i,
+        }
+
+        norm_fault_args = {k.replace('-', '_'): v for k, v in fault_args.items()}
+        tasks.append((norm_fault_args, i))
+
+    script_dir = os.path.dirname(os.path.abspath(__file__))
+    script = os.path.join(script_dir, "restore_and_run.py")
+
+    # build the list of required script arguments
+    script_args = [
+        "--checkpoint-dir", args.checkpoint_dir,
+        "--opensbi", args.opensbi,
+        "--disk", args.disk,
+        "--kernel", args.kernel,
+        "--cpu", args.cpu,
+    ]
+
+    # Add optional arguments
+    if hasattr(args, 'outdir'):
+        script_args.extend(["--outdir", args.outdir])
+
+    extra_gem5_opts = []
+    if args.debug:
+        extra_gem5_opts.append("--debug-flags=Faulter")
+
+
+    # The static arguments for functools.partial
+    partial_run_gem5 = functools.partial(
+        run_gem5_subprocess,
+        gem5_bin=gem5_bin,
+        script=script,
+        script_args=script_args,
+        outdir_base=args.outdir_prefix,
+        timeout=golden_time_seconds,
+        extra_gem5_opts=extra_gem5_opts,
+    )
+
+    # Use a regular list to store the processed results
+    processed_results = []
+
+    # Use pool.starmap to run the campaign in parallel
+    with mp.Pool(processes=args.parallel) as pool:
+        # The result here is a list of tuples: [(code, elapsed, out), ...]
+        raw_results = pool.starmap(partial_run_gem5, tasks)
+
+    # Process the raw results to build a structured output
+    for i, result_tuple in enumerate(raw_results):
+        code, elapsed, out = result_tuple
+        processed_results.append({
+            "instance_id": i,
+            "status": code,
+            "elapsed_time_seconds": elapsed,
+            "output_log": out,
+            "fault_args": tasks[i][0]  # Store the arguments used for this specific run
+        })
+
+    return processed_results
+
+
 
 def prepare_boot(gem5_bin, opensbi, disk, kernel, checkpoint_dir, outdir):
     # resolve boot_and_ckpt.py path relative to this campaign manager
     script_dir = os.path.dirname(os.path.abspath(__file__))
     script = os.path.join(script_dir, "boot_and_ckpt.py")
-    args = [
+
+    # script_args for boot_and_ckpt.py
+    script_args = [
         "--opensbi", opensbi,
-        "--disk", disk,   # match argparse name in boot_and_ckpt.py
+        "--disk", disk,
         "--kernel", kernel,
         "--checkpoint-dir", checkpoint_dir,
     ]
+
+    instance_args = {}  # No dynamic args for this run
+    instance_id = 0 #single run id
+    outdir_base = outdir
+    timeout = None
+    extra_gem5_opts = None
+
+    # Call run_gem5_subprocess
     code, elapsed, out = run_gem5_subprocess(
-        gem5_bin, script, args, outdir, timeout=None  # No timeout for full boot
+        instance_args, 
+        instance_id, 
+        gem5_bin, 
+        script, 
+        script_args, 
+        outdir, 
+        timeout=None, 
+        extra_gem5_opts=None
     )
+
     print(f"[prepare] code={code} elapsed={elapsed:.1f}s")
-    return code == 0
+    return code == "SUCCESS"
+
+
 
 def golden_run(gem5_bin, checkpoint_dir, opensbi, disk, kernel, outdir, cpu="TIMING"):
     script_dir = os.path.dirname(os.path.abspath(__file__))
     script = os.path.join(script_dir, "restore_and_run.py")
 
     # Debug trace output
-    #debugFile = os.path.join(outdir, "trace")
-    debugFile = "trace"
+    debugFile = os.path.join(outdir, "trace")
 
     # gem5 binary options (must come before script path)
-    gem5_opts = [
+    extra_gem5_opts = [
         f"--debug-flags=ExecAll,Faulter",
         f"--debug-file={debugFile}",
     ]
@@ -167,129 +247,133 @@ def golden_run(gem5_bin, checkpoint_dir, opensbi, disk, kernel, outdir, cpu="TIM
         "--disk", disk,
         "--kernel", kernel,
         "--cpu", cpu,
-        "--no-fault",
+        "--no-fault",  # Explicitly disable fault injection for golden run
     ]
 
     # Run gem5 subprocess with binary opts placed correctly
+    # The new run_gem5_subprocess requires these arguments
+    instance_args = {}  # No dynamic args for this run
+    instance_id = 0  # We can use a single ID since it's a single run
+    outdir_base = outdir
+    timeout = None # No timeout for golden run to ensure it completes
+
+    # The call to the updated run_gem5_subprocess
     code, elapsed, out = run_gem5_subprocess(
-        gem5_bin, script, script_args, outdir, timeout=None, extra_gem5_opts=gem5_opts
+        instance_args,
+        instance_id,
+        gem5_bin,
+        script,
+        script_args,
+        outdir_base,
+        timeout,
+        extra_gem5_opts
     )
+    # Process the results
     print(f"[golden] code={code} elapsed={elapsed:.1f}s")
     return code, elapsed, out
 
+def run_precise_campaign(args, gem5_bin, golden_time_seconds):
+    """
+    Runs a precise fault injection campaign from a fault list file.
+    """
+    fault_list_path = args.fault_list_file
+    if not os.path.exists(fault_list_path):
+        print(f"Error: Fault list file not found at {fault_list_path}")
+        return []
 
-def single_fault_run(gem5_bin, checkpoint_dir, opensbi, disk, kernel, outdir,
-                     cpu, fault_args, timeout=None):
-    """
-    Launch a single run that restores checkpoint and attaches FaultInjector per fault_args dict.
-    fault_args keys must match CLI of restore_and_run.py (num-faults, first-delay, tick-start...)
-    """
+    tasks = []
+
+    # Read and parse the fault list file
+    with open(fault_list_path, 'r') as f:
+        lines = f.readlines()
+
+    for i, line in enumerate(lines):
+        line = line.strip()
+        if not line or line.startswith('#'):
+            continue  # Skip empty lines and comments
+
+        try:
+            # Split the line by comma and convert to appropriate types
+            parts = line.split(',')
+            if len(parts) != 7:
+                raise ValueError("Incorrect number of parameters")
+
+            num_faults = int(parts[0])
+            first_delay = int(parts[1])
+            tick_start = int(parts[2])
+            delay = int(parts[3])
+            reg_target = parts[4].strip()
+            bit_index = int(parts[5])
+            num_bits = int(parts[6])
+
+            # Prepare the fault arguments for this specific run
+            fault_args = {
+                "num-faults": num_faults,
+                "first-delay": first_delay,
+                "tick-start": tick_start,
+                "delay": delay,
+                "reg-target": reg_target,
+                "bit-index": bit_index,
+                "num-bits": num_bits,
+                "mode": 1 # Mode 1 for precise fault injection
+            }
+            norm_fault_args = {k.replace('-', '_'): v for k, v in fault_args.items()}
+            tasks.append((norm_fault_args, i))
+
+        except (ValueError, IndexError) as e:
+            print(f"Error parsing line {i+1} in fault list file: {line.strip()}. Error: {e}")
+            continue
+
+    if not tasks:
+        print("No valid tasks found in the fault list file. Exiting.")
+        return []
+
     script_dir = os.path.dirname(os.path.abspath(__file__))
     script = os.path.join(script_dir, "restore_and_run.py")
-    args = ["--checkpoint-dir", checkpoint_dir, "--opensbi", opensbi, "--disk", disk, "--kernel", kernel, "--cpu", cpu]
-    # append fault args
-    for k, v in fault_args.items():
-        if v is None:
-            continue
-        key = f"--{k.replace('_','-')}"
-        args.append(key)
-        if isinstance(v, bool):
-            if v: args.append("1")
-        else:
-            args.append(str(v))
-    code, elapsed, out = run_gem5_subprocess(gem5_bin, script, args, outdir, timeout=timeout, quiet=True)
-    return code, elapsed, out
 
-def make_run_outdir(prefix):
-    runid = uuid.uuid4().hex[:8]
-    return os.path.join(prefix, runid)
+    script_args = [
+        "--checkpoint-dir", args.checkpoint_dir,
+        "--opensbi", args.opensbi,
+        "--disk", args.disk,
+        "--kernel", args.kernel,
+        "--cpu", args.cpu,
+    ]
 
-def run_random_campaign(args, gem5_bin, golden_time_seconds):
-    results = []
-    parallel = args.parallel
-    print(f"[manager] Starting random campaign with {args.num_sims} sims, parallel={parallel}, timeout={golden_time_seconds:.1f}s")
+    if hasattr(args, 'outdir'):
+        script_args.extend(["--outdir", args.outdir])
 
-    with ThreadPoolExecutor(max_workers=parallel) as ex:
-        futures = {}
-        for i in range(args.num_sims):
-            outdir = make_run_outdir(args.outdir_prefix)
-            fault_args = {
-                "mode": 0,
-                "num-faults": args.num_faults,
-                "first-delay": args.first_delay,
-                "tick-start": args.tick_start,
-                "delay": args.delay,
-                "num-bits": args.num_bits,
-                "seed": args.seed if args.seed != 0 else int(time.time()) + i,
-            }
-            norm_fault_args = {k.replace('-', '_'): v for k, v in fault_args.items()}
-            timeout = 2 * golden_time_seconds
+    extra_gem5_opts = []
+    if args.debug:
+        extra_gem5_opts.append("--debug-flags=Faulter")
 
-            print(f"[manager] Launching run {outdir} with seed={norm_fault_args['seed']}, timeout={timeout}")
+    partial_run_gem5 = functools.partial(
+        run_gem5_subprocess,
+        gem5_bin=gem5_bin,
+        script=script,
+        script_args=script_args,
+        outdir_base=args.outdir_prefix,
+        timeout=golden_time_seconds,
+        extra_gem5_opts=extra_gem5_opts,
+    )
 
-            fut = ex.submit(
-                single_fault_run,
-                gem5_bin, args.checkpoint_dir, args.opensbi, args.disk, args.kernel,
-                outdir, args.cpu, norm_fault_args, timeout
-            )
-            futures[fut] = (outdir, norm_fault_args)
+    processed_results = []
 
-        for fut in as_completed(futures):
-            outdir, fault_args = futures[fut]
-            code, elapsed, out = fut.result()
-            outcome, info = ap.parserAttack(outdir)
+    with mp.Pool(processes=args.parallel) as pool:
+        raw_results = pool.starmap(partial_run_gem5, tasks)
 
-            if code == -1:
-                outcome = "HANG"
-            elif code < 0:
-                outcome = "CRASH"
+    for i, result_tuple in enumerate(raw_results):
+        code, elapsed, out = result_tuple
+        processed_results.append({
+            "instance_id": i,
+            "status": code,
+            "elapsed_time_seconds": elapsed,
+            "output_log": out,
+            "fault_args": tasks[i][0]
+        })
 
-            results.append({
-                "outdir": outdir,
-                "fault_args": fault_args,
-                "rc": code,
-                "elapsed": elapsed,
-                "outcome": outcome,
-                "info": info
-            })
-            print(f"[campaign] finished {outdir} -> {outcome} rc={code} elapsed={elapsed:.1f}s")
+    return processed_results
 
-    return results
-def run_precise_campaign(args, gem5_bin, golden_time_seconds):
-    # similar to random but with provided reg target / bit-index etc.
-    tasks = []
-    results = []
-    parallel = args.parallel
-    with ThreadPoolExecutor(max_workers=parallel) as ex:
-        futures = []
-        for i in range(args.num_sims):
-            outdir = make_run_outdir(args.outdir_prefix)
-            seed_val = args.seed if args.seed != 0 else int(time.time()) + i
-            fault_args = {
-                "mode": 1,
-                "num-faults": args.num_faults,
-                "tick-start": args.tick_start,
-                "delay": args.delay,
-                "reg-target": args.reg_target,
-                "bit-index": args.bit_index,
-                "num-bits": args.num_bits,
-                "seed": seed_val, #TODO remove
-            }
-            norm_fault_args = {k.replace('-', '_'): v for k, v in fault_args.items()}
-            timeout = max(10, 2 * golden_time_seconds)
-            futures.append(ex.submit(single_fault_run, gem5_bin, args.checkpoint_dir, args.opensbi, args.disk, args.kernel, outdir, args.cpu, norm_fault_args, timeout))
-            tasks.append((outdir, norm_fault_args))
-        for fut, meta in zip(futures, tasks):
-            outdir, fault_args = meta
-            code, elapsed, out = fut.result()
-            outcome, info = ap.parserAttack(outdir)
-            if code == -1:
-                outcome = "HANG"
-            elif code < 0:
-                outcome = "CRASH"
-            results.append({"outdir": outdir, "fault_args": fault_args, "rc": code, "elapsed": elapsed, "outcome": outcome, "info": info})
-            print(f"[campaign] run {outdir} -> {outcome} rc={code} elapsed={elapsed:.1f}s")
-    return results
+
 
 def main():
     parser = argparse.ArgumentParser()
@@ -302,9 +386,12 @@ def main():
     parser.add_argument("--outdir", default="m5out_manager")  # for prepare/golden
     parser.add_argument("--outdir-prefix", default="m5out_runs")  # for per-run folders
     parser.add_argument("--cpu", default="TIMING")
+
+    # Precise mode argument
+    parser.add_argument("--fault-list-file", type=str, help="Path to the fault list file for precise mode.")
     # campaign options
-    parser.add_argument("--num-sims", type=int, default=1) # Nums of sims to run 
-    parser.add_argument("--parallel", type=int, default=1) # Nums of sims to execute parallel
+    parser.add_argument("--num-sims", type=int, default=1)  # Nums of sims to run 
+    parser.add_argument("--parallel", type=int, default=1)  # Nums of sims to execute parallel
     parser.add_argument("--num-faults", type=int, default=1)
     parser.add_argument("--first-delay", type=int, default=0)
     parser.add_argument("--tick-start", type=int, default=0)
@@ -313,49 +400,62 @@ def main():
     parser.add_argument("--reg-target", type=str, default="")
     parser.add_argument("--bit-index", type=int, default=0)
     parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument("--debug", action="store_true", help="Enable the --debug-flags=Faulter flag for gem5.")
     args = parser.parse_args()
 
     os.makedirs(args.outdir_prefix, exist_ok=True)
 
     if args.mode == "prepare":
-        ok = prepare_boot(args.gem5, args.opensbi, args.disk, args.kernel, args.checkpoint_dir, args.outdir)
-        print("Prepare done:", ok)
-        return
+        code, elapsed, out = prepare_boot(
+            args.gem5, args.opensbi, args.disk, args.kernel, args.checkpoint_dir, args.outdir
+        )
+        print(f"Prepare done: {code} in {elapsed:.1f}s")
+        if code == "SUCCESS":
+            sys.exit(0)
+        else:
+            sys.exit(1)
 
-    if args.mode == "golden":
-        code, elapsed, out = golden_run(args.gem5, args.checkpoint_dir, args.opensbi, args.disk, args.kernel, args.outdir, args.cpu)
-        print(f"Golden run rc={code} time={elapsed:.1f}s")
-        # write baseline info
-        baseline = {"rc": code, "elapsed": elapsed}
-        with open(os.path.join(args.outdir, "baseline.json"), "w") as f:
-            json.dump(baseline, f, indent=2)
-        return
-
-    # For campaigns we need a baseline timing to detect hangs (2x baseline)
-    # Attempt to load baseline from golden_run/stats.txt and text extract it : 
-    baseline_file = os.path.join(args.outdir, "baseline.json")  
+    # Check if we need to run a golden run to establish a baseline
+    baseline_file = os.path.join(args.outdir, "baseline.json")
     golden_time = 60
     if os.path.exists(baseline_file):
         try:
             with open(baseline_file, "r") as f:
                 baseline = json.load(f)
             golden_time = baseline.get("elapsed", golden_time)
-        except Exception:
-            pass
+        except Exception as e:
+            print(f"[manager] Error loading baseline: {e}")
+            print("[manager] Proceeding with default golden time.")
     else:
         print("[manager] Baseline not found; running a golden run to measure baseline.")
-        code, elapsed, out = golden_run(args.gem5, args.checkpoint_dir, args.opensbi, args.disk, args.kernel, args.outdir, args.cpu)
-        golden_time = elapsed
-        with open(os.path.join(args.outdir, "baseline.json"), "w") as f:
-            json.dump({"rc": code, "elapsed": elapsed}, f, indent=2)
+        code, elapsed, out = golden_run(
+            args.gem5, args.checkpoint_dir, args.opensbi, args.disk, args.kernel, args.outdir, args.cpu
+        )
+        if code == "SUCCESS":
+            golden_time = elapsed
+            print(f"[manager] Golden run complete. Baseline time: {golden_time:.1f}s")
+            with open(baseline_file, "w") as f:
+                json.dump({"rc": code, "elapsed": elapsed}, f, indent=2)
+        else:
+            print("[manager] Golden run failed. Cannot proceed with campaign. Exiting.")
+            sys.exit(1)
+
+    if args.mode == "golden":
+        # FIX The golden run was already executed to get the baseline, just exit.
+        print("[manager] Golden run mode complete.")
+        sys.exit(0)
 
     if args.mode == "random":
         results = run_random_campaign(args, args.gem5, golden_time)
     elif args.mode == "precise":
+        # Check that the fault list file is provided for precise mode
+        if not args.fault_list_file:
+            print("Error: The '--fault-list-file' argument is required for precise mode.")
+            sys.exit(1)
         results = run_precise_campaign(args, args.gem5, golden_time)
     else:
         print("Unknown mode")
-        return
+        sys.exit(1)
 
     # write campaign summary
     summary_path = os.path.join(args.outdir_prefix, "campaign_summary.json")

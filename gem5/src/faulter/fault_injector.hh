@@ -29,8 +29,18 @@ struct RegisterFault {
 	Tick tickStart;
 	int bitIndex;
 	std::string regClassName;
-//	int tickInterval; //Do not need this 
-//	int tickEnd; //Dont need this 
+
+	std::string toString() const {
+		std::stringstream ss;
+		ss << "RegisterFault("
+		<< "regNumberTarget=" << this->regNumberTarget
+		<< ", numBitFault=" << this->numBitFault
+		<< ", tickStart=" << this->tickStart
+		<< ", bitIndex=" << this->bitIndex
+		<< ", regClassName=\"" << this->regClassName << "\")";
+        return ss.str();
+    }
+
 };
 
 struct FaultObject {

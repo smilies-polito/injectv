@@ -307,6 +307,7 @@ std::vector<RegisterFault> FaultInjector::preciseFaultListBuilder(int numFaults,
         rf.regNumberTarget = mapNameToRegId(regTarget);
         rf.bitIndex = bitIndex;
         rf.numBitFault = numBits;
+        DPRINTF(Faulter,"Resulting builded fault: %s",rf.toString());
     }
     return faults;
 }
