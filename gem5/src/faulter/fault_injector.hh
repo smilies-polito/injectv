@@ -28,7 +28,7 @@ struct RegisterFault {
 	int numBitFault; //Number of bits to fault -> random ??
 	Tick tickStart;
 	int bitIndex;
-	std::string regClassName;
+	std::string regClassName; //TODO check and remove
 
 	std::string toString() const {
 		std::stringstream ss;
@@ -43,21 +43,6 @@ struct RegisterFault {
 
 };
 
-struct FaultObject {
-	//Placeholder need to figure out if i can reuse RegisterFault for mode 2
-};
-
-/* struct FaultInjectorParams : public SimObjectParams
-*{
-*	int num_faults;
-*	Tick first_delay;
-*	Tick tick_start;
-*	Tick delay;
-*	int num_bits;
-*	FaultInjector * create() const;
-*	int seed;
-*}; 
-*/
 constexpr int MAXNUMREGS = gem5::RiscvISA::intRegClass.numRegs() + gem5::RiscvISA::floatRegClass.numRegs();
 
 constexpr int MAXREGSIZE  = sizeof(gem5::RegVal) * 8;
@@ -65,30 +50,18 @@ class FaultInjector : public gem5::SimObject
 {
 
 	public:
-		enum class Mode { Random, Precise }; //To specify mode -> different init functions  //TODO remove
-
 		FaultInjector(const FaultInjectorParams &params);
-
-		void initRandFaulter(ThreadContext *ctx); //Random mode TODO refactor and add 
-		void initPreciseFaulter(const FaultObject & obj, double precision, ThreadContext *ctx);//Precise mode TODO add
 
 		void flipBit(RegId idx, std::string regClass, int bitIndex);
 		void flipMultiBit(gem5::RegId idx, int bitIndex, int numFaults);
-
 		void startup() override; //needed for event processing callled when sym start
 		void executeFault(const RegisterFault &fault);
 	
 	private: 
-		Mode mode;
 		RegisterFault fault;
 		ThreadContext *ctx; //Context for fault injection
-		//EventFunctionWrapper faultEvent;
 
-		FaultObject faultObj;
 		double precision = 0.0;
-		
-		void ensureMode(Mode expected); //Embed or just use this ?
-		
 		std::mt19937_64 rng;
 		
 		struct FaultEvent : public Event
@@ -110,6 +83,7 @@ class FaultInjector : public gem5::SimObject
                                             Tick tickStart,
                                             Tick delay,
                                             int numBits);
+
 		std::vector<RegisterFault> preciseFaultListBuilder(int numFaults, 
 						     Tick tickStart, 
 						     Tick delay, 

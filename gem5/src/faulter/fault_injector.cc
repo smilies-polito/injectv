@@ -111,11 +111,13 @@ void FaultInjector::startup()
 void FaultInjector::flipBit(gem5::RegId idx, std::string regClass, int bitIndex ) //given regtype and index and bit index to flip -> flip bit
 {
     RegVal value = this->ctx->getReg(idx); //get current value of the register
+    DPRINTF(Faulter, "Current register content: %llu \n", value);
     //Mod the regindex to stay in reg boundary
     unsigned int regWidth = sizeof(RegVal) * 8; //Num of bits -> sizeof() (bytes * 8)
     unsigned int moduloIndex = bitIndex % regWidth; //Mod reg size
     value ^= (RegVal(1) << moduloIndex); //Create mask with shift at position the XOR with the current value
     this->ctx->setReg(idx, value); //Update the register content with the target bit flipped
+    DPRINTF(Faulter, "Updated register content: %llu \n", value);
     return;
 }
 
@@ -183,14 +185,12 @@ std::tuple<RegId, std::string> mapGlobalIndexToReg(int idx)
     const std::vector<const RegClass*> regClasses = {
         &gem5::RiscvISA::intRegClass,
         &gem5::RiscvISA::floatRegClass,
-        //&gem5::RiscvISA::vecRegClass //TODO need to complete refactor for vector registers support -> too large 
-        // Missing "misc" must decide what to do
     };
 
     int offset = 0;
     for (const auto* regClass : regClasses) {
         int numRegs = regClass->numRegs(); //gets max number of regs for that class
-        if (idx < offset + numRegs) { //if out of bounds continue to next class 
+        if (idx < offset + numRegs) { //if out of bounds continue to next class -> Not possible
             int localIdx = idx - offset; //offset for second and so on classes
             RegId id = (*regClass)[localIdx]; //retrive RegId
             return std::make_tuple(id, regClass->name());
@@ -207,8 +207,8 @@ std::tuple<RegId, std::string> mapGlobalIndexToReg(int idx)
  * Supports: 
  *   - Integer registers: "rN" or "xN"
  *   - Floating point registers: "fN"
- * Extend with more prefixes for other regClasses if needed.
  */
+
 RegId mapNameToRegId(const std::string &regName)
 {
     using namespace gem5::RiscvISA;
@@ -293,6 +293,23 @@ std::vector<RegisterFault> FaultInjector::faultListBuilder(int numFaults, Tick f
     return faults;
 }
 
+/**
+ * @brief Builds a list of precise register faults scheduled at specific ticks.
+ *
+ * Constructs a vector of `RegisterFault` objects, each configured to target a 
+ * specific register and bit index. The faults are scheduled to occur starting 
+ * from `tickStart`, with subsequent faults spaced by `delay` ticks. 
+ * 
+ * @param numFaults   Number of faults to generate.
+ * @param tickStart   Simulation tick at which the first fault occurs.
+ * @param delay       Time interval (in ticks) between consecutive faults.
+ * @param regTarget   Name of the target register to inject faults into.
+ * @param bitIndex    Index of the bit to corrupt in the target register.
+ * @param numBits     Number of bits to fault starting from `bitIndex`.
+ * 
+ * @return A vector of `RegisterFault` objects representing the scheduled faults.
+ */
+
 std::vector<RegisterFault> FaultInjector::preciseFaultListBuilder(int numFaults, Tick tickStart, Tick delay, std::string regTarget, int bitIndex, int numBits)
 {
     std::vector<RegisterFault> faults;
@@ -308,6 +325,7 @@ std::vector<RegisterFault> FaultInjector::preciseFaultListBuilder(int numFaults,
         rf.bitIndex = bitIndex;
         rf.numBitFault = numBits;
         DPRINTF(Faulter,"Resulting builded fault: %s",rf.toString());
+        faults.push_back(rf);
     }
     return faults;
 }
