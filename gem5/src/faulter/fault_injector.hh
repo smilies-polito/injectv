@@ -90,8 +90,6 @@ class FaultInjector : public gem5::SimObject
 						     std::string regTarget, 
 						     int bitIndex, 
 						     int numBits);
-
-		
 };
 }
 #endif //__FAULT_INJECTOR_HH__

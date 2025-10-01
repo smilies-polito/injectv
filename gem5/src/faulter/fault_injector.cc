@@ -31,10 +31,6 @@ namespace gem5
 FaultInjector::FaultInjector(const FaultInjectorParams &params) 
     : SimObject(params)
 {
-    // Prep for mode 2: no fault list builder -> just send 1 fault in target 
-    // 1) get fault from param 
-    // 2) add to events and done ??
-
     rng.seed(params.seed); // Seed for random generator
     ctx = params.cpu->getContext(0); // Context for injection of fault
 
@@ -103,7 +99,7 @@ void FaultInjector::startup()
     }
 }
 
-/* Flip bit function : 
+/* Flip bit function :
  * Params : RegType (string), RegId, bitIndex 
  * Flips bit (bitIndex) in register (RegId) of class (RegType) //Class might not be needed
  */

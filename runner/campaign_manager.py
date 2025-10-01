@@ -54,7 +54,12 @@ def run_gem5_subprocess(instance_args, instance_id, gem5_bin, script, script_arg
     """
     start_time = time.time()
 
-    timeout_val = 2 * timeout
+
+    if timeout == None:
+        timeout_val = None
+    else :
+        timeout_val = 2 * timeout
+
     print(f"[campaign] Starting instance {instance_id}")
 
     if extra_gem5_opts is None:
@@ -152,9 +157,9 @@ def run_random_campaign(args, gem5_bin, golden_time_seconds):
     if hasattr(args, 'outdir'):
         script_args.extend(["--outdir", args.outdir])
 
-    extra_gem5_opts = []
+    extra_gem5_opts = ["--debug-flags=Faulter"]
     if args.debug:
-        extra_gem5_opts.append("--debug-flags=Faulter")
+        extra_gem5_opts.append("--debug-flags=ExecAll")
 
 
     # The static arguments for functools.partial
@@ -190,23 +195,22 @@ def run_random_campaign(args, gem5_bin, golden_time_seconds):
     return processed_results
 
 
-
-def prepare_boot(gem5_bin, opensbi, disk, kernel, checkpoint_dir, outdir):
+def prepare_boot(args,gem5_bin):
     # resolve boot_and_ckpt.py path relative to this campaign manager
     script_dir = os.path.dirname(os.path.abspath(__file__))
     script = os.path.join(script_dir, "boot_and_ckpt.py")
 
     # script_args for boot_and_ckpt.py
     script_args = [
-        "--opensbi", opensbi,
-        "--disk", disk,
-        "--kernel", kernel,
-        "--checkpoint-dir", checkpoint_dir,
+        "--opensbi", args.opensbi,
+        "--disk", args.disk,
+        "--kernel", args.kernel,
+        "--checkpoint-dir", args.checkpoint_dir,
     ]
 
     instance_args = {}  # No dynamic args for this run
     instance_id = 0 #single run id
-    outdir_base = outdir
+    outdir_base = args.outdir
     timeout = None
     extra_gem5_opts = None
 
@@ -217,35 +221,38 @@ def prepare_boot(gem5_bin, opensbi, disk, kernel, checkpoint_dir, outdir):
         gem5_bin, 
         script, 
         script_args, 
-        outdir, 
-        timeout=None, 
-        extra_gem5_opts=None
+        outdir_base, 
+        timeout, 
+        extra_gem5_opts
     )
 
     print(f"[prepare] code={code} elapsed={elapsed:.1f}s")
-    return code == "SUCCESS"
+    return code, elapsed, out
 
 
-
-def golden_run(gem5_bin, checkpoint_dir, opensbi, disk, kernel, outdir, cpu="TIMING"):
+def golden_run(args, gem5_bin):
     script_dir = os.path.dirname(os.path.abspath(__file__))
     script = os.path.join(script_dir, "restore_and_run.py")
 
     # Debug trace output
-    debugFile = os.path.join(outdir, "trace")
+    debugFile = os.path.join(args.outdir, "trace")
+
+    cpu="TIMING"
 
     # gem5 binary options (must come before script path)
-    extra_gem5_opts = [
-        f"--debug-flags=ExecAll,Faulter",
-        f"--debug-file={debugFile}",
-    ]
+    extra_gem5_opts = []
+    if args.debug :
+        extra_gem5_opts = [
+            f"--debug-flags=ExecAll,Faulter",
+            f"--debug-file={debugFile}",
+        ]
 
     # script args (config script parameters)
     script_args = [
-        "--checkpoint-dir", checkpoint_dir,
-        "--opensbi", opensbi,
-        "--disk", disk,
-        "--kernel", kernel,
+        "--checkpoint-dir", args.checkpoint_dir,
+        "--opensbi", args.opensbi,
+        "--disk", args.disk,
+        "--kernel", args.kernel,
         "--cpu", cpu,
         "--no-fault",  # Explicitly disable fault injection for golden run
     ]
@@ -254,7 +261,7 @@ def golden_run(gem5_bin, checkpoint_dir, opensbi, disk, kernel, outdir, cpu="TIM
     # The new run_gem5_subprocess requires these arguments
     instance_args = {}  # No dynamic args for this run
     instance_id = 0  # We can use a single ID since it's a single run
-    outdir_base = outdir
+    outdir_base = args.outdir
     timeout = None # No timeout for golden run to ensure it completes
 
     # The call to the updated run_gem5_subprocess
@@ -340,11 +347,11 @@ def run_precise_campaign(args, gem5_bin, golden_time_seconds):
     ]
 
     if hasattr(args, 'outdir'):
-        script_args.extend(["--outdir", args.outdir])
+        script_args.extend(["--outdir", args.outdir]) #Fixup for output directory
 
-    extra_gem5_opts = []
+    extra_gem5_opts = ["--debug-flags=Faulter"]
     if args.debug:
-        extra_gem5_opts.append("--debug-flags=Faulter")
+        extra_gem5_opts.append("--debug-flags=ExecAll")
 
     partial_run_gem5 = functools.partial(
         run_gem5_subprocess,
@@ -401,67 +408,63 @@ def main():
     parser.add_argument("--bit-index", type=int, default=0)
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--debug", action="store_true", help="Enable the --debug-flags=Faulter flag for gem5.")
+    # Golden baseline path
+    parser.add_argument("--golden-outdir", type=str, help="Path to the golden run folder (must contain baseline.json)")
+
     args = parser.parse_args()
 
-    os.makedirs(args.outdir_prefix, exist_ok=True)
+    if args.mode in ["random", "precise"]: #Need to create the folder only for the multi-run modes
+        os.makedirs(args.outdir_prefix, exist_ok=True)
 
     if args.mode == "prepare":
-        code, elapsed, out = prepare_boot(
-            args.gem5, args.opensbi, args.disk, args.kernel, args.checkpoint_dir, args.outdir
-        )
+        code, elapsed, out = prepare_boot(args, args.gem5)
         print(f"Prepare done: {code} in {elapsed:.1f}s")
-        if code == "SUCCESS":
+        sys.exit(0 if code == "SUCCESS" else 1)
+
+    if args.mode == "golden":
+        # Golden run explicitly requested
+        code, elapsed, out = golden_run(args, args.gem5)
+        if "NO_EFFECT" in code:
+            baseline_file = os.path.join(args.outdir, "baseline.json")
+            with open(baseline_file, "w") as f:
+                json.dump({"rc": code, "elapsed": elapsed}, f, indent=2)
+            print(f"[manager] Golden run complete. Baseline written to {baseline_file}")
             sys.exit(0)
         else:
+            print("[manager] Golden run failed.")
             sys.exit(1)
 
-    # Check if we need to run a golden run to establish a baseline
-    baseline_file = os.path.join(args.outdir, "baseline.json")
-    golden_time = 60
-    if os.path.exists(baseline_file):
+    if args.mode in ["random", "precise"]:
+        if not args.golden_outdir:
+            print("Error: --golden-outdir is required for random and precise modes.")
+            sys.exit(1)
+
+        baseline_file = os.path.join(args.golden_outdir, "baseline.json")
+        if not os.path.exists(baseline_file):
+            print(f"Error: baseline.json not found in {args.golden_outdir}. Run golden first.")
+            sys.exit(1)
+
         try:
             with open(baseline_file, "r") as f:
                 baseline = json.load(f)
-            golden_time = baseline.get("elapsed", golden_time)
+            golden_time = baseline.get("elapsed", 60)
         except Exception as e:
-            print(f"[manager] Error loading baseline: {e}")
-            print("[manager] Proceeding with default golden time.")
-    else:
-        print("[manager] Baseline not found; running a golden run to measure baseline.")
-        code, elapsed, out = golden_run(
-            args.gem5, args.checkpoint_dir, args.opensbi, args.disk, args.kernel, args.outdir, args.cpu
-        )
-        if code == "SUCCESS":
-            golden_time = elapsed
-            print(f"[manager] Golden run complete. Baseline time: {golden_time:.1f}s")
-            with open(baseline_file, "w") as f:
-                json.dump({"rc": code, "elapsed": elapsed}, f, indent=2)
-        else:
-            print("[manager] Golden run failed. Cannot proceed with campaign. Exiting.")
+            print(f"Error reading baseline.json: {e}")
             sys.exit(1)
 
-    if args.mode == "golden":
-        # FIX The golden run was already executed to get the baseline, just exit.
-        print("[manager] Golden run mode complete.")
-        sys.exit(0)
+        if args.mode == "random":
+            results = run_random_campaign(args, args.gem5, golden_time)
+        else:  # precise
+            if not args.fault_list_file:
+                print("Error: --fault-list-file is required for precise mode.")
+                sys.exit(1)
+            results = run_precise_campaign(args, args.gem5, golden_time)
 
-    if args.mode == "random":
-        results = run_random_campaign(args, args.gem5, golden_time)
-    elif args.mode == "precise":
-        # Check that the fault list file is provided for precise mode
-        if not args.fault_list_file:
-            print("Error: The '--fault-list-file' argument is required for precise mode.")
-            sys.exit(1)
-        results = run_precise_campaign(args, args.gem5, golden_time)
-    else:
-        print("Unknown mode")
-        sys.exit(1)
-
-    # write campaign summary
-    summary_path = os.path.join(args.outdir_prefix, "campaign_summary.json")
-    with open(summary_path, "w") as f:
-        json.dump(results, f, indent=2)
-    print(f"[manager] Campaign finished. Summary written to {summary_path}")
+        # write campaign summary
+        summary_path = os.path.join(args.outdir_prefix, "campaign_summary.json")
+        with open(summary_path, "w") as f:
+            json.dump(results, f, indent=2)
+        print(f"[manager] Campaign finished. Summary written to {summary_path}")
 
 if __name__ == "__main__":
     main()
