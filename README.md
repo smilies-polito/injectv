@@ -1,3 +1,39 @@
 # InjectV
 
 Fault injection on RISC-V architectures using GEM V microarchitectural simulator
+
+## Campaing manager usage examples : 
+
+### Running the first boot : 
+
+```
+python3 ./runner/campaign_manager.py prepare --checkpoint-dir test_run/boot_checkpoint --opensbi ./image/opensbi/build/platform/generic/firmware/fw_jump.elf     --disk ./image/riscv_disk     --kernel ./image/linux/vmlinux --gem5 ./gem5/build/RISCV/gem5.opt --outdir test_run/m5out_boot
+```
+
+### Running the golden run without full trace :
+
+```
+python3 ./runner/campaign_manager.py golden --checkpoint-dir test_run/boot_checkpoint --opensbi ./image/opensbi/build/platform/generic/firmware/fw_jump.elf     --disk ./image/riscv_disk     --kernel ./image/linux/vmlinux --gem5 ./gem5/build/RISCV/gem5.opt --outdir test_run/m5out_golden
+```
+
+**To have the full trace of the run workload:**
+
+Add `--debug` at the end of the previous command.
+
+### Running a random fault workload :
+
+```
+python3 ./runner/campaign_manager.py random     --opensbi ./image/opensbi/build/platform/generic/firmware/fw_jump.elf     --disk ./image/riscv_disk     --kernel ./image/linux/vmlinux --gem5 ./gem5/build/RISCV/gem5.opt     --checkpoint-dir test_run/boot_checkpoint     --num-faults 3 --first-delay 100 --tick-start 641522475000 --delay 50000 --num-bits 2     --parallel 3 --num-sims 1 --outdir-prefix test_run/random --golden-outdir test_run/m5out_golden/
+```
+
+This will launch a random fault campaign with 1 test and max 3 parallel, this is due to memory requirements : (1 simulation can go upwards of 8GB of ram).
+
+The seed for the parameter generation can be provided with `--seed` to ensure repetability.
+
+### Running a precise fault workload :
+
+```
+ python3 ./runner/campaign_manager.py precise     --opensbi ./image/opensbi/build/platform/generic/firmware/fw_jump.elf     --disk ./image/riscv_disk     --kernel ./image/linux/vmlinux     --gem5 ./gem5/build/RISCV/gem5.opt     --checkpoint-dir test_run/boot_checkpoint     --parallel 3     --outdir-prefix test_run/precise     --fault-list-file ./image/fault_file --golden-outdir /test_run/m5out_golden/ 
+```
+
+This uses a fault file where the faults are described. Multiple fault in the same test are possible, but these will have the same target as the first one, but will be applied with a delay from the first one.
