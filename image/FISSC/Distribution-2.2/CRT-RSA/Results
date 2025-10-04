@@ -1,0 +1,20 @@
+
+These examples come from the following article :
+Maxime Puys, Lionel Rivière, Julien Bringer, Thanh-Ha Le:
+High-Level Simulation for Multiple Fault Injection Evaluation. 
+QASA 2014
+
+
+Fault model: variables can be changed by 0
+From 1 to 2 fault injections
+
+ Codes       |  1 |   2 |  sum |
+|------------+----+-----+------+
+| Basic      | 11 |  41 |   52 | 
+|------------+----+-----+------+
+| Shamir     | 11 | 126 |  137 |
+|------------+----+-----+------+
+| Aumuller   |  0 |  19 |   19 | 
+|------------+----+-----+------+
+
+

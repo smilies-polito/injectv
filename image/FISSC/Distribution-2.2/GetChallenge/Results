@@ -1,0 +1,15 @@
+
+Fault model:  the call to generateRandom can be skipped
+From 1 to 4 fault injections
+
+
+| Codes            | 1 | 2 |  3 |   4 | sum |
+|                  |   |   |    |     |     |
+|------------------+---+---+----+-----+-----+
+| VerifyPIN_0_auth | 1 | 0 |  0 |   0 |   1 |
+|------------------+---+---+----+-----+-----+
+| VerifyPIN_1_auth | 0 | 0 |  1 |   1 |   2 |
+|------------------+---+---+----+-----+-----+
+
+
+
