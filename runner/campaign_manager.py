@@ -44,7 +44,8 @@ import json
 import uuid
 import multiprocessing as mp
 import functools
-
+import re
+from collections import Counter, defaultdict
 import attack_parser as ap
 
 
@@ -235,7 +236,7 @@ def golden_run(args, gem5_bin):
     script = os.path.join(script_dir, "restore_and_run.py")
 
     # Debug trace output
-    debugFile = os.path.join(args.outdir, "trace")
+    debugFile = os.path.join(args.outdir, "trace") #TODO fix for others ( not needed)
 
     cpu="TIMING"
 
@@ -244,7 +245,7 @@ def golden_run(args, gem5_bin):
     if args.debug :
         extra_gem5_opts = [
             f"--debug-flags=ExecAll,Faulter",
-            f"--debug-file={debugFile}",
+            f"--debug-file=trace",
         ]
 
     # script args (config script parameters)
@@ -380,7 +381,82 @@ def run_precise_campaign(args, gem5_bin, golden_time_seconds):
 
     return processed_results
 
+def extract_campaign_statistics(summary_path, outdir):
+    """
+    Extract statistics from a campaign_summary.json file and save them into statistics.json.
+    """
+    # regex for parsing faults for random mode (as in precise I have the file ) but still needed
+    FAULT_RE = re.compile(
+    r"(\d+): board\.faulter: Injecting fault at tick (\d+): reg=([^ ]+) bit=(\d+) numBits=(\d+)"
+    )
 
+    with open(summary_path, "r") as f:
+        data = json.load(f)
+
+    outcomes = Counter()
+    reg_classes = Counter()
+    bit_distribution = defaultdict(Counter)         # {reg_class: {bit_idx: count}}
+    reg_target_distribution = defaultdict(Counter)  # {reg_class: {reg_name: count}}
+    successful_runs = []
+
+    for run in data:
+        status = run.get("status")
+        if isinstance(status, list):  # random campaign format, TODO check for precise campaign
+            outcome = status[0]
+        else:
+            outcome = status
+        outcomes[outcome] += 1
+
+        run_id = run.get("instance_id", "unknown")
+        outlog = run.get("output_log", "")
+        fault_args = run.get("fault_args", {})
+
+        executed_faults = []
+        for match in FAULT_RE.finditer(outlog):
+            full_reg = match.group(3)  # e.g. "integer:integer[5]"
+            reg_class = full_reg.split(":")[0] if ":" in full_reg else full_reg
+            reg_classes[reg_class] += 1
+
+            bit_idx = int(match.group(4))
+            bit_distribution[reg_class][bit_idx] += 1
+            reg_target_distribution[reg_class][full_reg] += 1
+
+            executed_faults.append({
+                "sim_tick": int(match.group(1)),
+                "inject_tick": int(match.group(2)),
+                "reg": full_reg,
+                "bit": bit_idx,
+                "num_bits": int(match.group(5)),
+            })
+
+        if outcome == "SUCCESS":
+            successful_runs.append({
+                "instance_id": run_id,
+                "fault_args": fault_args,
+                "executed_faults": executed_faults
+            })
+
+    total_faults = sum(reg_classes.values())
+    reg_percentages = {
+        cls: (count / total_faults * 100 if total_faults > 0 else 0)
+        for cls, count in reg_classes.items()
+    }
+
+    stats = {
+        "total_faults": total_faults,
+        "outcomes": dict(outcomes),
+        "register_class_counts": dict(reg_classes),
+        "register_class_percentages": reg_percentages,
+        "bit_distribution_per_class": {cls: dict(bits) for cls, bits in bit_distribution.items()},
+        "register_targets_per_class": {cls: dict(regs) for cls, regs in reg_target_distribution.items()},
+        "successful_runs": successful_runs,
+    }
+
+    stats_path = os.path.join(outdir, "statistics.json")
+    with open(stats_path, "w") as f:
+        json.dump(stats, f, indent=2)
+
+    print(f"[manager] Statistics written to {stats_path}")
 
 def main():
     parser = argparse.ArgumentParser()
@@ -465,6 +541,9 @@ def main():
         with open(summary_path, "w") as f:
             json.dump(results, f, indent=2)
         print(f"[manager] Campaign finished. Summary written to {summary_path}")
+
+        # Stats generation
+        extract_campaign_statistics(summary_path, args.outdir_prefix)
 
 if __name__ == "__main__":
     main()
