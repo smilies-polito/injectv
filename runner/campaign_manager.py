@@ -160,7 +160,7 @@ def run_random_campaign(args, gem5_bin, golden_time_seconds):
 
     extra_gem5_opts = ["--debug-flags=Faulter"]
     if args.debug:
-        extra_gem5_opts.append("--debug-flags=ExecAll")
+        print("DO NOT USE DEBUG with random it will generate huge amount of logs: disabled be default")
 
 
     # The static arguments for functools.partial
