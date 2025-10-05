@@ -37,3 +37,134 @@ The seed for the parameter generation can be provided with `--seed` to ensure re
 ```
 
 This uses a fault file where the faults are described. Multiple fault in the same test are possible, but these will have the same target as the first one, but will be applied with a delay from the first one.
+
+
+
+# Test campaigns
+
+Run prepare: 
+```bash
+python3 ./runner/campaign_manager.py prepare --checkpoint-dir ./test_run/verifyPIN_0/boot_checkpoint --opensbi ./image/fw_jump.elf --disk ./image/riscv_disk --kernel ./image/vmlinux --gem5 ./gem5/build/RISCV/gem5.opt --outdir test_run/verifyPIN_0/m5out_boot
+```
+
+Run golden without trace:
+```bash
+python3 ./runner/campaign_manager.py golden --checkpoint-dir test_run/verifyPIN_0/boot_checkpoint --opensbi ./image/fw_jump.elf --disk ./image/riscv_disk --kernel ./image/vmlinux --gem5 ./gem5/build/RISCV/gem5.opt --outdir test_run/verifyPIN_0/m5out_golden
+
+```
+
+Run golden with trace :
+```bash
+python3 ./runner/campaign_manager.py golden --checkpoint-dir test_run/verifyPIN_0/boot_checkpoint --opensbi ./image/fw_jump.elf --disk ./image/riscv_disk --kernel ./image/vmlinux --gem5 ./gem5/build/RISCV/gem5.opt --outdir test_run/verifyPIN_0/m5out_golden_trace --debug
+```
+
+Run prepare v4:
+```bash
+python3 ./runner/campaign_manager.py prepare --checkpoint-dir ./test_run/verifyPIN_4/boot_checkpoint --opensbi ./image/fw_jump.elf --disk ./image/riscv_disk_pin_4 --kernel ./image/vmlinux --gem5 ./gem5/build/RISCV/gem5.opt --outdir test_run/verifyPIN_4/m5out_boot
+```
+
+Run golden without trace v4:
+```bash
+python3 ./runner/campaign_manager.py golden --checkpoint-dir test_run/verifyPIN_4/boot_checkpoint --opensbi ./image/fw_jump.elf --disk ./image/riscv_disk_pin_4 --kernel ./image/vmlinux --gem5 ./gem5/build/RISCV/gem5.opt --outdir test_run/verifyPIN_4/m5out_golden
+
+```
+
+Run golden with trace v4:
+```bash
+python3 ./runner/campaign_manager.py golden --checkpoint-dir test_run/verifyPIN_4/boot_checkpoint --opensbi ./image/fw_jump.elf --disk ./image/riscv_disk_pin_4 --kernel ./image/vmlinux --gem5 ./gem5/build/RISCV/gem5.opt --outdir test_run/verifyPIN_4/m5out_golden_trace --debug
+```
+
+
+## VerifyPIN_0
+
+3 campaigns: 
+
+### main :
+
+Context: 
+
+```
+
+```
+
+Launch command:
+
+```bash
+python3 ./runner/campaign_manager.py random     --opensbi ./image/fw_jump.elf     --disk ./image/riscv_disk     --kernel ./image/vmlinux --gem5 ./gem5/build/RISCV/gem5.opt     --checkpoint-dir test_run/verifyPIN_0/boot_checkpoint     --num-faults 8 --first-delay 100 --tick-start 641831916000 --delay 2000 --num-bits 1     --parallel 3 --num-sims 500 --outdir-prefix test_run/verifyPIN_0/random_main --golden-outdir test_run/verifyPIN_0/m5out_golden/ --seed 123456789
+
+```
+
+### verifyPIN :
+
+Context:
+
+```
+
+```
+
+Launch command:
+
+```
+
+```
+
+### byteArrayCompare : 
+
+Context:
+
+```
+
+```
+
+Launch command:
+
+```
+
+```
+
+## VerifyPIN_4
+
+3 campaigns: 
+
+### main :
+
+Context: 
+
+```bash
+python3 ./runner/campaign_manager.py random     --opensbi ./image/fw_jump.elf     --disk ./image/riscv_disk_pin_4     --kernel ./image/vmlinux --gem5 ./gem5/build/RISCV/gem5.opt     --checkpoint-dir test_run/verifyPIN_4/boot_checkpoint     --num-faults 8 --first-delay 100 --tick-start 641831916000 --delay 2000 --num-bits 1     --parallel 3 --num-sims 500 --outdir-prefix test_run/verifyPIN_4/random_main --golden-outdir test_run/verifyPIN_4/m5out_golden/ --seed 123456789
+```
+
+Launch command:
+
+```
+
+```
+
+### verifyPIN :
+
+Context:
+
+```
+
+```
+
+Launch command:
+
+```
+
+```
+
+### byteArrayCompare : 
+
+Context:
+
+```
+
+```
+
+Launch command:
+
+```
+
+```
+

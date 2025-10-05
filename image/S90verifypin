@@ -1,0 +1,6 @@
+#!/bin/sh
+echo "[guest] Running VerifyPIN..."
+/usr/local/bin/verifypin_0
+ret=$?
+echo "[guest] VerifyPIN exited with code $ret"
+/sbin/m5 exit
