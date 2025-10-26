@@ -79,7 +79,7 @@ python3 ./runner/campaign_manager.py golden --checkpoint-dir test_run/verifyPIN_
 
 3 campaigns: 
 
-### main :
+### main : done
 
 Context: 
 
@@ -90,11 +90,10 @@ Context:
 Launch command:
 
 ```bash
-python3 ./runner/campaign_manager.py random     --opensbi ./image/fw_jump.elf     --disk ./image/riscv_disk     --kernel ./image/vmlinux --gem5 ./gem5/build/RISCV/gem5.opt     --checkpoint-dir test_run/verifyPIN_0/boot_checkpoint     --num-faults 8 --first-delay 100 --tick-start 641831916000 --delay 2000 --num-bits 1     --parallel 3 --num-sims 500 --outdir-prefix test_run/verifyPIN_0/random_main --golden-outdir test_run/verifyPIN_0/m5out_golden/ --seed 123456789
-
+python3 ./runner/campaign_manager.py random     --opensbi ./image/fw_jump.elf     --disk ./image/riscv_disk     --kernel ./image/vmlinux --gem5 ./gem5/build/RISCV/gem5.opt     --checkpoint-dir test_run/verifyPIN_0/boot_checkpoint     --num-faults 8 --first-delay 100 --tick-start 641434903000 --delay 2000 --num-bits 1     --parallel 3 --num-sims 600 --outdir-prefix test_run/verifyPIN_0/random_main --golden-outdir test_run/verifyPIN_0/m5out_golden/ --seed 123456789
 ```
 
-### verifyPIN :
+### verifyPIN : Done
 
 Context:
 
@@ -104,11 +103,11 @@ Context:
 
 Launch command:
 
+```bash
+python3 ./runner/campaign_manager.py random     --opensbi ./image/fw_jump.elf     --disk ./image/riscv_disk     --kernel ./image/vmlinux --gem5 ./gem5/build/RISCV/gem5.opt     --checkpoint-dir test_run/verifyPIN_0/boot_checkpoint     --num-faults 8 --first-delay 100 --tick-start 641435386000 --delay 2000 --num-bits 1     --parallel 4 --num-sims 400 --outdir-prefix test_run/verifyPIN_0/random_verifyPIN --golden-outdir test_run/verifyPIN_0/m5out_golden/ --seed 123456789
 ```
 
-```
-
-### byteArrayCompare : 
+### byteArrayCompare : 35 : done
 
 Context:
 
@@ -118,29 +117,29 @@ Context:
 
 Launch command:
 
-```
-
+```bash
+python3 ./runner/campaign_manager.py random     --opensbi ./image/fw_jump.elf     --disk ./image/riscv_disk     --kernel ./image/vmlinux --gem5 ./gem5/build/RISCV/gem5.opt     --checkpoint-dir test_run/verifyPIN_0/boot_checkpoint     --num-faults 8 --first-delay 100 --tick-start 641435616000 --delay 2000 --num-bits 1     --parallel 4 --num-sims 400 --outdir-prefix test_run/verifyPIN_0/random_byteCmp --golden-outdir test_run/verifyPIN_0/m5out_golden/ --seed 123456789
 ```
 
 ## VerifyPIN_4
 
 3 campaigns: 
 
-### main :
+### main : Done
 
 Context: 
 
 ```bash
-python3 ./runner/campaign_manager.py random     --opensbi ./image/fw_jump.elf     --disk ./image/riscv_disk_pin_4     --kernel ./image/vmlinux --gem5 ./gem5/build/RISCV/gem5.opt     --checkpoint-dir test_run/verifyPIN_4/boot_checkpoint     --num-faults 8 --first-delay 100 --tick-start 641831916000 --delay 2000 --num-bits 1     --parallel 3 --num-sims 500 --outdir-prefix test_run/verifyPIN_4/random_main --golden-outdir test_run/verifyPIN_4/m5out_golden/ --seed 123456789
+
 ```
 
 Launch command:
 
+```bash
+python3 ./runner/campaign_manager.py random     --opensbi ./image/fw_jump.elf     --disk ./image/riscv_disk_pin_4     --kernel ./image/vmlinux --gem5 ./gem5/build/RISCV/gem5.opt     --checkpoint-dir test_run/verifyPIN_4/boot_checkpoint     --num-faults 8 --first-delay 100 --tick-start 641471940000 --delay 2000 --num-bits 1     --parallel 3 --num-sims 400 --outdir-prefix test_run/verifyPIN_4/random_main --golden-outdir test_run/verifyPIN_4/m5out_golden/ --seed 123456789
 ```
 
-```
-
-### verifyPIN :
+### verifyPIN : 36 done
 
 Context:
 
@@ -150,11 +149,11 @@ Context:
 
 Launch command:
 
+```bash
+python3 ./runner/campaign_manager.py random     --opensbi ./image/fw_jump.elf     --disk ./image/riscv_disk_pin_4     --kernel ./image/vmlinux --gem5 ./gem5/build/RISCV/gem5.opt     --checkpoint-dir test_run/verifyPIN_4/boot_checkpoint     --num-faults 8 --first-delay 100 --tick-start 641472545000 --delay 2000 --num-bits 1     --parallel 4 --num-sims 400 --outdir-prefix test_run/verifyPIN_4/random_verifyPIN --golden-outdir test_run/verifyPIN_4/m5out_golden/ --seed 123456789
 ```
 
-```
-
-### byteArrayCompare : 
+### byteArrayCompare (no extern function in v4 similar job) : 49 : done
 
 Context:
 
@@ -164,7 +163,36 @@ Context:
 
 Launch command:
 
+```bash
+python3 ./runner/campaign_manager.py random     --opensbi ./image/fw_jump.elf     --disk ./image/riscv_disk_pin_4     --kernel ./image/vmlinux --gem5 ./gem5/build/RISCV/gem5.opt     --checkpoint-dir test_run/verifyPIN_4/boot_checkpoint     --num-faults 8 --first-delay 100 --tick-start 641472756000 --delay 2000 --num-bits 1     --parallel 4 --num-sims 400 --outdir-prefix test_run/verifyPIN_4/random_byteCmp --golden-outdir test_run/verifyPIN_4/m5out_golden/ --seed 123456789
 ```
+
+
+### verifyPIN : 55 DONE
+
+```bash
+python3 ./runner/campaign_manager.py random     --opensbi ./image/fw_jump.elf     --disk ./image/riscv_disk_pin_4     --kernel ./image/vmlinux --gem5 ./gem5/build/RISCV/gem5.opt     --checkpoint-dir test_run/verifyPIN_4/boot_checkpoint     --num-faults 8 --first-delay 100 --tick-start 641473110000 --delay 2000 --num-bits 1     --parallel 4 --num-sims 400 --outdir-prefix test_run/verifyPIN_4/random_verifyPIN_2 --golden-outdir test_run/verifyPIN_4/m5out_golden/ --seed 123456789
+```
+
+
+
+
+
+# Extra runs : 
+
+## VerifyPIN_0 precise:
+
+```bash
+
+python3 ./runner/campaign_manager.py precise     --opensbi ./image/fw_jump.elf     --disk ./image/riscv_disk     --kernel ./image/vmlinux --gem5 ./gem5/build/RISCV/gem5.opt     --checkpoint-dir test_run/verifyPIN_0/boot_checkpoint     --parallel 3 --outdir-prefix test_run/verifyPIN_0/precise_ptc --golden-outdir test_run/verifyPIN_0/m5out_golden/ --fault-list-file ./fault_file
+
 
 ```
 
+```bash
+python3 ./runner/campaign_manager.py precise     --opensbi ./image/fw_jump.elf     --disk ./image/riscv_disk     --kernel ./image/vmlinux --gem5 ./gem5/build/RISCV/gem5.opt     --checkpoint-dir test_run/verifyPIN_0/boot_checkpoint     --parallel 3 --outdir-prefix test_run/verifyPIN_0/precise_ptc --golden-outdir test_run/verifyPIN_0/m5out_golden/ --fault-list-file ./fault_file
+```
+
+seed : 
+
+1759506734

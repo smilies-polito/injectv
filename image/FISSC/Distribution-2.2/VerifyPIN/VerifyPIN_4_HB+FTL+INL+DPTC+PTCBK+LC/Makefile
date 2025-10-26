@@ -16,7 +16,7 @@ BIN_DIR = bin
 
 RISCV_CC ?= riscv64-linux-gnu-gcc
 
-CFLAGS = $(INC_DIR) -Wall -Wextra
+CFLAGS = $(INC_DIR) -Wall -Wextra -g
 
 x86-auth:
 	@mkdir -p $(BIN_DIR)

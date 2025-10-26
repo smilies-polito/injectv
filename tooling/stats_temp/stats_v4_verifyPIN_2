@@ -1,0 +1,330 @@
+=== G_COUNTERMEASURE STATS REPORT ===
+
+Countermeasure Variant                                                           | Count | Percentage
+-------------------------------------------------------------------------------- | ----- | ----------
+[@] g_countermeasure = 0, g_authenticated = 55, g_ptc = 2                        | 326   |  90.06%
+[@] g_countermeasure = 1, g_authenticated = 55, g_ptc = 2                        | 35    |   9.67%
+[@] g_countermeasure = 1, g_authenticated = aa, g_ptc = 3                        | 1     |   0.28%
+
+Total with [@] g_countermeasure line: 362
+Total files missing the line: 38
+Total folders missing board.platform.terminal: 1
+
+Total analyzed folders: 401
+
+=== Classification of Missing-Line Instances (by last line) ===
+Last Line                                                    | Count | Percentage
+------------------------------------------------------------ | ----- | ----------
+Segmentation fault                                           | 38    | 100.00%
+
+Total classified instances: 38
+
+=== Folders Missing board.platform.terminal ===
+../test_run/verifyPIN_4/random_verifyPIN_2/
+
+
+=== Folders Where File Exists But Missing [@] g_countermeasure Line ===
+
+--- Folder: ../test_run/verifyPIN_4/random_verifyPIN_2/instance_0 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265901] Code: 8797 0006 b783 6ea7 0113 ab01 3023 5481 ed3e 9792 (439c) 842a
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_4/random_verifyPIN_2/instance_134 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265859] Code: d91f 2783 fec4 871b 0007 4791 0463 00f7 f0ef d7ff (4783) fea4
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_4/random_verifyPIN_2/instance_149 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265858] Code: 0713 faa0 8023 00e7 0793 0aa0 a019 0793 0550 853e (60e2) 6442
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_4/random_verifyPIN_2/instance_170 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265845] Code: Unable to access instruction at 0xffffffffffffffec.
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_4/random_verifyPIN_2/instance_186 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265899] Code: 8797 0006 b783 6ea7 0113 ab01 3023 5481 ed3e 9792 (439c) 842a
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_4/random_verifyPIN_2/instance_196 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265899] Code: 8797 0006 b783 6ea7 0113 ab01 3023 5481 ed3e 9792 (439c) 842a
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_4/random_verifyPIN_2/instance_198 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265858] Code: 0713 faa0 8023 00e7 0793 0aa0 a019 0793 0550 853e (60e2) 6442
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_4/random_verifyPIN_2/instance_26 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265921] Code: 7631 a697 0006 8693 2226 bf2d 7175 fc66 8c93 4d81 (b783) 008c
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_4/random_verifyPIN_2/instance_265 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265859] Code: fae7 2783 fe44 871b 0007 4791 0463 00f7 f0ef d91f (2783) fec4
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_4/random_verifyPIN_2/instance_266 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265858] Code: fae7 2783 fe44 871b 0007 4791 0463 00f7 f0ef d91f (2783) fec4
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_4/random_verifyPIN_2/instance_267 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265859] Code: 0713 faa0 8023 00e7 0793 0aa0 a019 0793 0550 853e (60e2) 6442
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_4/random_verifyPIN_2/instance_282 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265898] Code: 8797 0006 b783 6ea7 0113 ab01 3023 5481 ed3e 9792 (439c) 842a
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_4/random_verifyPIN_2/instance_286 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265898] Code: 8797 0006 b783 6ea7 0113 ab01 3023 5481 ed3e 9792 (439c) 842a
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_4/random_verifyPIN_2/instance_293 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265859] Code: fae7 2783 fe44 871b 0007 4791 0463 00f7 f0ef d91f (2783) fec4
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_4/random_verifyPIN_2/instance_299 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265858] Code: fae7 2783 fe44 871b 0007 4791 0463 00f7 f0ef d91f (2783) fec4
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_4/random_verifyPIN_2/instance_300 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265859] Code: d91f 2783 fec4 871b 0007 4791 0463 00f7 f0ef d7ff (4783) fea4
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_4/random_verifyPIN_2/instance_308 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265859] Code: d91f 2783 fec4 871b 0007 4791 0463 00f7 f0ef d7ff (4783) fea4
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_4/random_verifyPIN_2/instance_316 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265859] Code: 6d85 e406 d0ef 0823 60a2 0141 bfad bfa5 1141 e406 (e022) 0800
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_4/random_verifyPIN_2/instance_323 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265858] Code: 0713 faa0 8023 00e7 0793 0aa0 a019 0793 0550 853e (60e2) 6442
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_4/random_verifyPIN_2/instance_326 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265859] Code: d91f 2783 fec4 871b 0007 4791 0463 00f7 f0ef d7ff (4783) fea4
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_4/random_verifyPIN_2/instance_331 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265859] Code: d91f 2783 fec4 871b 0007 4791 0463 00f7 f0ef d7ff (4783) fea4
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_4/random_verifyPIN_2/instance_339 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265859] Code: 0713 faa0 8023 00e7 0793 0aa0 a019 0793 0550 853e (60e2) 6442
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_4/random_verifyPIN_2/instance_370 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265898] Code: 8797 0006 b783 6ea7 0113 ab01 3023 5481 ed3e 9792 (439c) 842a
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_4/random_verifyPIN_2/instance_378 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265859] Code: 0513 6d85 e406 d0ef 0823 60a2 0141 bfad bfa5 1141 (e406) e022
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_4/random_verifyPIN_2/instance_380 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265898] Code: 8797 0006 b783 6ea7 0113 ab01 3023 5481 ed3e 9792 (439c) 842a
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_4/random_verifyPIN_2/instance_384 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265855] Code: Unable to access instruction at 0xffffffffffffffec.
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_4/random_verifyPIN_2/instance_385 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265878] Code: 0713 faa0 8023 00e7 0793 0aa0 a019 0793 0550 853e (60e2) 6442
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_4/random_verifyPIN_2/instance_387 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265859] Code: 0713 faa0 8023 00e7 0793 0aa0 a019 0793 0550 853e (60e2) 6442
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_4/random_verifyPIN_2/instance_39 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265858] Code: fae7 2783 fe44 871b 0007 4791 0463 00f7 f0ef d91f (2783) fec4
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_4/random_verifyPIN_2/instance_399 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265859] Code: 0713 faa0 8023 00e7 0793 0aa0 a019 0793 0550 853e (60e2) 6442
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_4/random_verifyPIN_2/instance_47 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265858] Code: fae7 2783 fe44 871b 0007 4791 0463 00f7 f0ef d91f (2783) fec4
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_4/random_verifyPIN_2/instance_55 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265859] Code: 0713 faa0 8023 00e7 0793 0aa0 a019 0793 0550 853e (60e2) 6442
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_4/random_verifyPIN_2/instance_58 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265836] Code: Unable to access instruction at 0x00000008000106c6.
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_4/random_verifyPIN_2/instance_71 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265898] Code: 8797 0006 b783 6ea7 0113 ab01 3023 5481 ed3e 9792 (439c) 842a
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_4/random_verifyPIN_2/instance_80 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265859] Code: 0713 faa0 8023 00e7 0793 0aa0 a019 0793 0550 853e (60e2) 6442
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_4/random_verifyPIN_2/instance_91 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265858] Code: fae7 2783 fe44 871b 0007 4791 0463 00f7 f0ef d91f (2783) fec4
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_4/random_verifyPIN_2/instance_93 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265899] Code: 8797 0006 b783 6ea7 0113 ab01 3023 5481 ed3e 9792 (439c) 842a
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_4/random_verifyPIN_2/instance_99 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265859] Code: 0833 4066 0e63 0003 951a 872e 4683 0007 0785 0705 (8fa3) fed7
+Segmentation fault
+
+[Last line: Segmentation fault]

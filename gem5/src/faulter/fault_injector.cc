@@ -275,7 +275,7 @@ std::vector<RegisterFault> FaultInjector::faultListBuilder(int numFaults, Tick f
         // Map to RegId and class name (only RegId index is stored in RegisterFault)
         auto [regId, regClassName] = mapGlobalIndexToReg(globalIdx);
         rf.regNumberTarget = regId; //Need this for flipBit
-        rf.regClassName = regClassName;
+        rf.regClassName = regClassName; //TODO remove
         // Uniform random bit index
         int bitIndex = bitDist(rng);
         rf.bitIndex = bitIndex;

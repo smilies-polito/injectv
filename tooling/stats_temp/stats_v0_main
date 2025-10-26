@@ -1,0 +1,787 @@
+=== G_COUNTERMEASURE STATS REPORT ===
+
+Countermeasure Variant                                                           | Count | Percentage
+-------------------------------------------------------------------------------- | ----- | ----------
+[@] g_countermeasure = 0, g_authenticated = 0, g_ptc = 2                         | 290   |  95.08%
+[@] g_countermeasure = 0, g_authenticated = 0, g_ptc = 0                         | 14    |   4.59%
+[@] g_countermeasure = 3, g_authenticated = 0, g_ptc = 0                         | 1     |   0.33%
+
+Total with [@] g_countermeasure line: 305
+Total files missing the line: 95
+Total folders missing board.platform.terminal: 1
+
+Total analyzed folders: 401
+
+=== Classification of Missing-Line Instances (by last line) ===
+Last Line                                                    | Count | Percentage
+------------------------------------------------------------ | ----- | ----------
+Segmentation fault                                           | 92    |  96.84%
+Illegal instruction                                          | 3     |   3.16%
+
+Total classified instances: 95
+
+=== Folders Missing board.platform.terminal ===
+../test_run/verifyPIN_0/random_main/
+
+
+=== Folders Where File Exists But Missing [@] g_countermeasure Line ===
+
+--- Folder: ../test_run/verifyPIN_0/random_main/instance_0 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265822] Code: 8797 0006 b783 7b27 0113 ab01 3023 5481 ed3e 9792 (439c) 842a
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_0/random_main/instance_10 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265798] Code: Unable to access instruction at 0x0400000000013cae.
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_0/random_main/instance_105 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265798] Code: Unable to access instruction at 0x000000020001069e.
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_0/random_main/instance_109 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265820] Code: 60a2 6402 0141 8082 1101 ec06 e822 1000 8793 8401 (8023) 0007
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_0/random_main/instance_111 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265797] Code: Unable to access instruction at 0x0000800000013cae.
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_0/random_main/instance_112 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265797] Code: Unable to access instruction at 0x000000000081069e.
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_0/random_main/instance_115 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265820] Code: 3023 5341 3823 5161 3423 5171 3023 5181 3c23 4f91 (3423) 4fb1
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_0/random_main/instance_12 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265820] Code: 60a2 6402 0141 8082 1101 ec06 e822 1000 8793 8401 (8023) 0007
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_0/random_main/instance_122 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265795] Code: Unable to access instruction at 0x000000400001069e.
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_0/random_main/instance_123 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265819] Code: 60a2 6402 0141 8082 1101 ec06 e822 1000 8793 8401 (8023) 0007
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_0/random_main/instance_124 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265820] Code: 60a2 6402 0141 8082 1101 ec06 e822 1000 8793 8401 (8023) 0007
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_0/random_main/instance_125 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265797] Code: Unable to access instruction at 0x0100000000013cae.
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_0/random_main/instance_127 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265820] Code: 60a2 6402 0141 8082 1101 ec06 e822 1000 8793 8401 (8023) 0007
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_0/random_main/instance_129 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265820] Code: 60a2 6402 0141 8082 1101 ec06 e822 1000 8793 8401 (8023) 0007
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_0/random_main/instance_130 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265798] Code: Unable to access instruction at 0x0800000000013cae.
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_0/random_main/instance_142 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265797] Code: Unable to access instruction at 0x4000000000013cae.
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_0/random_main/instance_149 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265820] Code: 7927 4705 8023 00e7 0001 60a2 6402 0141 8082 1101 (ec06) e822
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_0/random_main/instance_15 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265822] Code: 853e 60a2 6402 0141 8082 1141 e406 e022 0800 f0ef (dd9f) f0ef
+Illegal instruction
+
+[Last line: Illegal instruction]
+
+--- Folder: ../test_run/verifyPIN_0/random_main/instance_151 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265798] Code: Unable to access instruction at 0x000000000041069e.
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_0/random_main/instance_157 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265820] Code: 60a2 6402 0141 8082 1101 ec06 e822 1000 8793 8401 (8023) 0007
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_0/random_main/instance_161 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265798] Code: Unable to access instruction at 0x000000100001069e.
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_0/random_main/instance_164 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265797] Code: Unable to access instruction at 0x00002000000106a6.
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_0/random_main/instance_165 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265796] Code: Unable to access instruction at 0x0008000000013cae.
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_0/random_main/instance_166 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265819] Code: f43e c683 0023 869b fd06 6b63 00d5 4625 0785 f43e (c683) 0007
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_0/random_main/instance_170 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265797] Code: Unable to access instruction at 0x000000000011069e.
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_0/random_main/instance_175 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265797] Code: Unable to access instruction at 0x000000000801069e.
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_0/random_main/instance_18 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265797] Code: Unable to access instruction at 0x001000000001029e.
+Illegal instruction
+
+[Last line: Illegal instruction]
+
+--- Folder: ../test_run/verifyPIN_0/random_main/instance_183 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265798] Code: Unable to access instruction at 0x8000000000013cae.
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_0/random_main/instance_185 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265821] Code: 60a2 6402 0141 8082 1101 ec06 e822 1000 8793 8401 (8023) 0007
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_0/random_main/instance_186 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265800] Code: Unable to access instruction at 0x000000040001069e.
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_0/random_main/instance_190 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265820] Code: 60a2 6402 0141 8082 1101 ec06 e822 1000 8793 8401 (8023) 0007
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_0/random_main/instance_196 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265824] Code: 8797 0006 b783 7b27 0113 ab01 3023 5481 ed3e 9792 (439c) 842a
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_0/random_main/instance_198 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265820] Code: 7927 4705 8023 00e7 0001 60a2 6402 0141 8082 1101 (ec06) e822
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_0/random_main/instance_20 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265797] Code: Unable to access instruction at 0x0010000000013cae.
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_0/random_main/instance_201 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265798] Code: Unable to access instruction at 0x8000000000013cae.
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_0/random_main/instance_202 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265821] Code: 60a2 6402 0141 8082 1101 ec06 e822 1000 8793 8401 (8023) 0007
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_0/random_main/instance_208 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265811] Code: Unable to access instruction at 0x0000000000000026.
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_0/random_main/instance_211 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265798] Code: Unable to access instruction at 0x8000000000013cae.
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_0/random_main/instance_214 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265821] Code: 853e 60a2 6402 0141 8082 1141 e406 e022 0800 f0ef (dd9f) f0ef
+Illegal instruction
+
+[Last line: Illegal instruction]
+
+--- Folder: ../test_run/verifyPIN_0/random_main/instance_218 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265821] Code: 3023 5341 3823 5161 3423 5171 3023 5181 3c23 4f91 (3423) 4fb1
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_0/random_main/instance_221 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265798] Code: Unable to access instruction at 0x000000002001069e.
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_0/random_main/instance_227 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265797] Code: Unable to access instruction at 0x0020000000013cae.
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_0/random_main/instance_249 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265797] Code: Unable to access instruction at 0x000000000101069e.
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_0/random_main/instance_25 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265820] Code: 60a2 6402 0141 8082 1101 ec06 e822 1000 8793 8401 (8023) 0007
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_0/random_main/instance_256 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265807] Code: 002a 0000 03ac 0001 0000 0000 0001 0000 0000 0000 (df48) ce0f
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_0/random_main/instance_26 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265821] Code: 60a2 6402 0141 8082 1101 ec06 e822 1000 8793 8401 (8023) 0007
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_0/random_main/instance_260 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265820] Code: ec66 9732 1a17 0007 0a13 e24a 892e 89b2 9697 0006 (b023) 6506
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_0/random_main/instance_261 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265797] Code: Unable to access instruction at 0x0080000000013cae.
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_0/random_main/instance_263 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265819] Code: f43e c683 0023 869b fd06 6b63 00d5 4625 0785 f43e (c683) 0007
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_0/random_main/instance_264 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265797] Code: Unable to access instruction at 0x0000400000013cae.
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_0/random_main/instance_267 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265820] Code: 7927 4705 8023 00e7 0001 60a2 6402 0141 8082 1101 (ec06) e822
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_0/random_main/instance_269 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265821] Code: 60a2 6402 0141 8082 1101 ec06 e822 1000 8793 8401 (8023) 0007
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_0/random_main/instance_27 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265796] Code: Unable to access instruction at 0x002000008001069e.
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_0/random_main/instance_272 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265797] Code: Unable to access instruction at 0x000000000021069e.
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_0/random_main/instance_278 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265811] Code: Unable to access instruction at 0x000000000000069e.
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_0/random_main/instance_282 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265823] Code: 8797 0006 b783 7b27 0113 ab01 3023 5481 ed3e 9792 (439c) 842a
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_0/random_main/instance_285 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265821] Code: 60a2 6402 0141 8082 1101 ec06 e822 1000 8793 8401 (8023) 0007
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_0/random_main/instance_286 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265823] Code: 8797 0006 b783 7b27 0113 ab01 3023 5481 ed3e 9792 (439c) 842a
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_0/random_main/instance_295 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265820] Code: 60a2 6402 0141 8082 1101 ec06 e822 1000 8793 8401 (8023) 0007
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_0/random_main/instance_296 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265798] Code: Unable to access instruction at 0x000000000041069e.
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_0/random_main/instance_298 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265798] Code: Unable to access instruction at 0x0100000000013cae.
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_0/random_main/instance_303 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265797] Code: Unable to access instruction at 0x000000000021069e.
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_0/random_main/instance_304 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265798] Code: Unable to access instruction at 0x000000000011069e.
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_0/random_main/instance_314 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265820] Code: 60a2 6402 0141 8082 1101 ec06 e822 1000 8793 8401 (8023) 0007
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_0/random_main/instance_316 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265820] Code: 7927 4705 8023 00e7 0001 60a2 6402 0141 8082 1101 (ec06) e822
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_0/random_main/instance_317 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265820] Code: 60a2 6402 0141 8082 1101 ec06 e822 1000 8793 8401 (8023) 0007
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_0/random_main/instance_321 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265797] Code: Unable to access instruction at 0x0008000000013cae.
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_0/random_main/instance_323 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265820] Code: 7927 4705 8023 00e7 0001 60a2 6402 0141 8082 1101 (ec06) e822
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_0/random_main/instance_326 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265798] Code: Unable to access instruction at 0x0100000000013cae.
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_0/random_main/instance_331 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265820] Code: 60a2 6402 0141 8082 1101 ec06 e822 1000 8793 8401 (8023) 0007
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_0/random_main/instance_339 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265820] Code: 7927 4705 8023 00e7 0001 60a2 6402 0141 8082 1101 (ec06) e822
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_0/random_main/instance_341 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265797] Code: Unable to access instruction at 0x0040000000013cae.
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_0/random_main/instance_346 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265798] Code: Unable to access instruction at 0x000000100001069e.
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_0/random_main/instance_359 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265797] Code: Unable to access instruction at 0x000000000081069e.
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_0/random_main/instance_368 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265797] Code: Unable to access instruction at 0x8000000000013cae.
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_0/random_main/instance_370 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265823] Code: 8797 0006 b783 7b27 0113 ab01 3023 5481 ed3e 9792 (439c) 842a
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_0/random_main/instance_377 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265820] Code: 60a2 6402 0141 8082 1101 ec06 e822 1000 8793 8401 (8023) 0007
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_0/random_main/instance_378 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265820] Code: 7927 4705 8023 00e7 0001 60a2 6402 0141 8082 1101 (ec06) e822
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_0/random_main/instance_38 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265796] Code: Unable to access instruction at 0x0000080000013cae.
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_0/random_main/instance_380 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265824] Code: 8797 0006 b783 7b27 0113 ab01 3023 5481 ed3e 9792 (439c) 842a
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_0/random_main/instance_385 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265820] Code: 7927 4705 8023 00e7 0001 60a2 6402 0141 8082 1101 (ec06) e822
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_0/random_main/instance_387 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265820] Code: 7927 4705 8023 00e7 0001 60a2 6402 0141 8082 1101 (ec06) e822
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_0/random_main/instance_39 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265820] Code: 3023 5341 3823 5161 3423 5171 3023 5181 3c23 4f91 (3423) 4fb1
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_0/random_main/instance_399 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265821] Code: 7927 4705 8023 00e7 0001 60a2 6402 0141 8082 1101 (ec06) e822
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_0/random_main/instance_55 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265820] Code: 7927 4705 8023 00e7 0001 60a2 6402 0141 8082 1101 (ec06) e822
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_0/random_main/instance_58 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265798] Code: Unable to access instruction at 0x000000080001069e.
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_0/random_main/instance_60 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265798] Code: Unable to access instruction at 0x000000000021069e.
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_0/random_main/instance_62 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265821] Code: 60a2 6402 0141 8082 1101 ec06 e822 1000 8793 8401 (8023) 0007
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_0/random_main/instance_71 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265823] Code: 8797 0006 b783 7b27 0113 ab01 3023 5481 ed3e 9792 (439c) 842a
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_0/random_main/instance_73 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265820] Code: 60a2 6402 0141 8082 1101 ec06 e822 1000 8793 8401 (8023) 0007
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_0/random_main/instance_75 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265820] Code: 60a2 6402 0141 8082 1101 ec06 e822 1000 8793 8401 (8023) 0007
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_0/random_main/instance_77 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265820] Code: f793 0ff7 971b 0187 571b 4187 a797 0006 b783 5be7 (8023) 00e7
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_0/random_main/instance_80 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265820] Code: 7927 4705 8023 00e7 0001 60a2 6402 0141 8082 1101 (ec06) e822
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_0/random_main/instance_91 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265820] Code: 60a2 6402 0141 8082 1101 ec06 e822 1000 8793 8401 (8023) 0007
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/verifyPIN_0/random_main/instance_93 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.265824] Code: 8797 0006 b783 7b27 0113 ab01 3023 5481 ed3e 9792 (439c) 842a
+Segmentation fault
+
+[Last line: Segmentation fault]

@@ -1,0 +1,312 @@
+=== G_COUNTERMEASURE STATS REPORT ===
+
+Countermeasure Variant                                                           | Count | Percentage
+-------------------------------------------------------------------------------- | ----- | ----------
+[@] g_countermeasure = 0, g_authenticated = 0, g_ptc = 2                         | 264   | 100.00%
+
+Total with [@] g_countermeasure line: 264
+Total files missing the line: 36
+Total folders missing board.platform.terminal: 1
+
+Total analyzed folders: 301
+
+=== Classification of Missing-Line Instances (by last line) ===
+Last Line                                                    | Count | Percentage
+------------------------------------------------------------ | ----- | ----------
+Segmentation fault                                           | 36    | 100.00%
+
+Total classified instances: 36
+
+=== Folders Missing board.platform.terminal ===
+../test_run/random_byteCompare/
+
+
+=== Folders Where File Exists But Missing [@] g_countermeasure Line ===
+
+--- Folder: ../test_run/random_byteCompare/instance_10 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.266220] Code: 8797 0006 b783 7b27 0113 ab01 3023 5481 ed3e 9792 (439c) 842a
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/random_byteCompare/instance_110 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.266218] Code: 8797 0006 b783 7b27 0113 ab01 3023 5481 ed3e 9792 (439c) 842a
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/random_byteCompare/instance_115 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.266217] Code: 3703 fd84 97ba c683 0007 2783 fec4 3703 fd04 97ba (c783) 0007
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/random_byteCompare/instance_116 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.266221] Code: a011 4781 f793 0ff7 853e 60a2 6402 0141 8082 7139 (fc06) f822
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/random_byteCompare/instance_12 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.266202] Code: Unable to access instruction at 0xffffffffffffffec.
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/random_byteCompare/instance_122 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.266207] Code: Unable to access instruction at 0x000000077317ffec.
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/random_byteCompare/instance_136 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.266218] Code: 8797 0006 b783 7b27 0113 ab01 3023 5481 ed3e 9792 (439c) 842a
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/random_byteCompare/instance_147 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.266216] Code: 3703 fd84 97ba c683 0007 2783 fec4 3703 fd04 97ba (c783) 0007
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/random_byteCompare/instance_164 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.266216] Code: 3703 fd84 97ba c683 0007 2783 fec4 3703 fd04 97ba (c783) 0007
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/random_byteCompare/instance_168 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.266216] Code: a011 4781 f793 0ff7 853e 60a2 6402 0141 8082 7139 (fc06) f822
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/random_byteCompare/instance_171 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.266216] Code: 0007 5963 06f0 4611 b597 0006 b583 9525 b517 0006 (3503) 88a5
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/random_byteCompare/instance_176 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.266218] Code: 8797 0006 b783 7b27 0113 ab01 3023 5481 ed3e 9792 (439c) 842a
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/random_byteCompare/instance_18 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.266215] Code: 0007 5963 06f0 4611 b597 0006 b583 9525 b517 0006 (3503) 88a5
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/random_byteCompare/instance_181 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.266216] Code: a011 4781 f793 0ff7 853e 60a2 6402 0141 8082 7139 (fc06) f822
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/random_byteCompare/instance_191 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.266218] Code: 8797 0006 b783 7b27 0113 ab01 3023 5481 ed3e 9792 (439c) 842a
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/random_byteCompare/instance_200 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.266218] Code: 8797 0006 b783 7b27 0113 ab01 3023 5481 ed3e 9792 (439c) 842a
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/random_byteCompare/instance_202 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.266218] Code: 8797 0006 b783 7b27 0113 ab01 3023 5481 ed3e 9792 (439c) 842a
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/random_byteCompare/instance_208 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.266239] Code: 7631 a697 0006 8693 2ea6 bf2d 7175 fc66 8c93 4d81 (b783) 008c
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/random_byteCompare/instance_216 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.266218] Code: 8797 0006 b783 7b27 0113 ab01 3023 5481 ed3e 9792 (439c) 842a
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/random_byteCompare/instance_218 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.266218] Code: 8797 0006 b783 7b27 0113 ab01 3023 5481 ed3e 9792 (439c) 842a
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/random_byteCompare/instance_226 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.266218] Code: 8797 0006 b783 7b27 0113 ab01 3023 5481 ed3e 9792 (439c) 842a
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/random_byteCompare/instance_239 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.266202] Code: 0000 0000 0000 0000 0000 0000 00b1 0000 0000 0000 (32e0) 0008
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/random_byteCompare/instance_240 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.266216] Code: a011 4781 f793 0ff7 853e 60a2 6402 0141 8082 7139 (fc06) f822
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/random_byteCompare/instance_246 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.266218] Code: 8797 0006 b783 7b27 0113 ab01 3023 5481 ed3e 9792 (439c) 842a
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/random_byteCompare/instance_272 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.266214] Code: 0000 0000 8cf0 0007 0000 0000 0001 0000 0000 0000 (1490) 0005
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/random_byteCompare/instance_277 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.266216] Code: a011 4781 f793 0ff7 853e 60a2 6402 0141 8082 7139 (fc06) f822
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/random_byteCompare/instance_279 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.266219] Code: 8797 0006 b783 7b27 0113 ab01 3023 5481 ed3e 9792 (439c) 842a
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/random_byteCompare/instance_283 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.266215] Code: 0007 5963 06f0 4611 b597 0006 b583 9525 b517 0006 (3503) 88a5
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/random_byteCompare/instance_31 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.266218] Code: 8797 0006 b783 7b27 0113 ab01 3023 5481 ed3e 9792 (439c) 842a
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/random_byteCompare/instance_49 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.266218] Code: 8797 0006 b783 7b27 0113 ab01 3023 5481 ed3e 9792 (439c) 842a
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/random_byteCompare/instance_55 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.266216] Code: a011 4781 f793 0ff7 853e 60a2 6402 0141 8082 7139 (fc06) f822
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/random_byteCompare/instance_66 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.266217] Code: 3703 fd84 97ba c683 0007 2783 fec4 3703 fd04 97ba (c783) 0007
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/random_byteCompare/instance_7 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.266216] Code: a011 4781 f793 0ff7 853e 60a2 6402 0141 8082 7139 (fc06) f822
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/random_byteCompare/instance_71 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.266216] Code: a011 4781 f793 0ff7 853e 60a2 6402 0141 8082 7139 (fc06) f822
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/random_byteCompare/instance_79 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.266216] Code: 3703 fd84 97ba c683 0007 2783 fec4 3703 fd04 97ba (c783) 0007
+Segmentation fault
+
+[Last line: Segmentation fault]
+
+--- Folder: ../test_run/random_byteCompare/instance_91 ---
+[guest] Restored. Running VerifyPIN...
+[guest] Starting VerifyPin0 timing run...
+[    0.266215] Code: 0007 5963 06f0 4611 b597 0006 b583 9525 b517 0006 (3503) 88a5
+Segmentation fault
+
+[Last line: Segmentation fault]
