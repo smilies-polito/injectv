@@ -46,7 +46,7 @@ import multiprocessing as mp
 import functools
 import re
 from collections import Counter, defaultdict
-import attack_parser as ap
+import attack_parser_correct as ap
 
 
 def run_gem5_subprocess(instance_args, instance_id, gem5_bin, script, script_args, outdir_base, timeout, extra_gem5_opts=None):
@@ -97,12 +97,14 @@ def run_gem5_subprocess(instance_args, instance_id, gem5_bin, script, script_arg
             f.write(result.stderr)
 
         if result.returncode == 0:
-            res = ap.parserAttack(outdir)
-            print(f"Instance {instance_id} finished. Result code: {res}")
-            return res, elapsed_time, result.stdout
+            outcome, info = ap.parserAttack(outdir)
+            print(f"Instance {instance_id} finished. Result: {outcome}")
+            if info.get("outcome_description"):
+                print(f"  Details: {info['outcome_description']}")
+            return (outcome, info), elapsed_time, result.stdout
         else:
             print(f"Instance {instance_id} failed with code {result.returncode} error: {result.stderr}")
-            return "CRASH", elapsed_time, result.stderr
+            return ("CRASH", {"error": "Subprocess failed", "returncode": result.returncode, "stderr": result.stderr}), elapsed_time, result.stderr
 
     except subprocess.TimeoutExpired:
         end_time = time.time()
@@ -110,7 +112,7 @@ def run_gem5_subprocess(instance_args, instance_id, gem5_bin, script, script_arg
         print(f"Instance {instance_id} timed out after {timeout_val} seconds")
         with open(log_file_path, "w") as f:
             f.write(f"Simulation timed out after {timeout_val} seconds.")
-        return "TIMEOUT", elapsed_time, ""
+        return ("TIMEOUT", {"error": "Simulation timed out", "timeout_seconds": timeout_val}), elapsed_time, ""
     except FileNotFoundError:
         end_time = time.time()
         elapsed_time = end_time - start_time
@@ -227,7 +229,9 @@ def prepare_boot(args,gem5_bin):
         extra_gem5_opts
     )
 
-    print(f"[prepare] code={code} elapsed={elapsed:.1f}s")
+    # Handle tuple return from parserAttack
+    outcome = code[0] if isinstance(code, tuple) else code
+    print(f"[prepare] code={outcome} elapsed={elapsed:.1f}s")
     return code, elapsed, out
 
 
@@ -429,7 +433,7 @@ def extract_campaign_statistics(summary_path, outdir):
                 "num_bits": int(match.group(5)),
             })
 
-        if outcome == "SUCCESS":
+        if outcome in ["SUCCESS", "SILENT_ERROR"]: 
             successful_runs.append({
                 "instance_id": run_id,
                 "fault_args": fault_args,
@@ -494,13 +498,15 @@ def main():
 
     if args.mode == "prepare":
         code, elapsed, out = prepare_boot(args, args.gem5)
-        print(f"Prepare done: {code} in {elapsed:.1f}s")
-        sys.exit(0 if code == "SUCCESS" else 1)
+        outcome = code[0] if isinstance(code, tuple) else code
+        print(f"Prepare done: {outcome} in {elapsed:.1f}s")
+        sys.exit(0 if outcome == "SUCCESS" else 1)
 
     if args.mode == "golden":
         # Golden run explicitly requested
         code, elapsed, out = golden_run(args, args.gem5)
-        if "NO_EFFECT" in code:
+        outcome = code[0] if isinstance(code, tuple) else code
+        if outcome in ["NO_EFFECT", "HANG"]:
             baseline_file = os.path.join(args.outdir, "baseline.json")
             with open(baseline_file, "w") as f:
                 json.dump({"rc": code, "elapsed": elapsed}, f, indent=2)
