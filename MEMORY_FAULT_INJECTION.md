@@ -131,6 +131,51 @@ Important note: the current random implementation also randomly chooses a memory
 - Memory addresses are treated as **physical addresses** from gem5’s perspective.
 - Reads/writes use `System::physProxy`, so injection is *functional* and bypasses timing effects.
 
+In practice this means:
+
+- There is no guest virtual-address translation involved (no page tables, no MMU).
+- If you pick an address that maps to a memory-mapped device region (MMIO) instead of RAM, the functional access may hit a device register model rather than DRAM. To see a “bitflip in RAM”, your addresses must fall inside a RAM range.
+
+
+### 3.4 What `physProxy` actually is (and what level it controls)
+
+`System::physProxy` in gem5 is a `PortProxy` (see gem5’s `mem/port_proxy.hh`). Port proxies exist specifically for **debug / inspection / initialization style accesses**: places where something that is *not* a CPU pipeline wants to read/write memory “from the outside”.
+
+Key properties (what you control):
+
+- **Control level:** the *simulated hardware memory system*, not guest software.
+  - The injector is not executing instructions, not doing loads/stores through a CPU core, and not depending on the guest OS.
+  - Instead it constructs gem5 memory `Packet`s and injects them into the memory system using the **functional request protocol**.
+
+- **Addressing level:** strictly **physical addresses**.
+  - `PortProxy` explicitly documents that addresses are interpreted as physical.
+  - This is why a userspace virtual pointer inside Linux is not directly usable unless you translate it to the backing physical address.
+
+- **What it operates on:** whatever object responds to that physical address in the gem5 memory map.
+  - For RAM addresses, the access ultimately updates the backing store of the memory subsystem (e.g., DRAM controller / memory object).
+  - For MMIO addresses, it can be handled by a device model.
+
+How the access is performed (what “functional” means):
+
+- A functional access is an *instantaneous* read/write that does **not** model timing.
+  - No latency, no queuing delays, no bandwidth contention, no cache-miss penalty.
+  - This is intentional: functional accesses are meant for “peek/poke” operations.
+
+- Concretely, `PortProxy::readBlobPhys` / `writeBlobPhys` split the request into cache-line sized chunks and send `MemCmd::ReadReq` / `MemCmd::WriteReq` packets via `sendFunctional(...)`.
+
+Visibility implications (important when interpreting results):
+
+- Because this is not a timed CPU access, it does not inherently create a realistic coherence transaction. It modifies the memory system state “out of band”.
+- Whether a CPU observes the modified value on the next load depends on the cache/coherence model and what copies exist.
+  - In many gem5 configurations, functional accesses are implemented so they can locate and update the current copy (including in caches) via each component’s functional handler.
+  - However, you should still treat it as *debug-level modification*, not a modeled “bus transaction”. If you need microarchitecturally faithful visibility (e.g., coherence races), you would inject via timed requests or via a CPU-visible path instead.
+
+Why this is still useful for fault injection:
+
+- It guarantees the “bit flip” actually changes a byte/word in the simulated physical address space.
+- It is deterministic and easy to schedule at exact ticks using the event queue.
+- It avoids entangling fault injection with the guest OS, page tables, and privileged code.
+
 
 ## 4. Parameters Reference
 
