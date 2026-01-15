@@ -137,6 +137,26 @@ def run_random_campaign(args, gem5_bin, golden_time_seconds):
     """
     tasks = []
     base_seed = args.seed if args.seed != 0 else int(time.time())
+    mem_range_start_raw = getattr(args, "mem_addr_start", None)
+    mem_range_end_raw = getattr(args, "mem_addr_end", None)
+    use_memory_fault = mem_range_start_raw is not None or mem_range_end_raw is not None
+
+    if use_memory_fault:
+        if not mem_range_start_raw or not mem_range_end_raw:
+            print("Error: both --mem-addr-start and --mem-addr-end are required for random memory faults.")
+            sys.exit(1)
+        try:
+            mem_addr_start = int(mem_range_start_raw, 0)
+            mem_addr_end = int(mem_range_end_raw, 0)
+        except ValueError as exc:
+            print(f"Error: invalid memory range value ({exc})")
+            sys.exit(1)
+        if mem_addr_end <= mem_addr_start:
+            print("Error: --mem-addr-end must be greater than --mem-addr-start for memory faults.")
+            sys.exit(1)
+    else:
+        mem_addr_start = None
+        mem_addr_end = None
 
     for i in range(args.num_sims):
         fault_args = {
@@ -148,6 +168,24 @@ def run_random_campaign(args, gem5_bin, golden_time_seconds):
             "num-bits": args.num_bits,
             "seed": base_seed + i,
         }
+
+        if use_memory_fault:
+            fault_args.update({
+                "fault-type": "memory",
+                "mem-addr-start": hex(mem_addr_start),
+                "mem-addr-end": hex(mem_addr_end),
+                "mem-size": args.mem_size,
+            })
+            if args.bit_index != 0:
+                fault_args["bit-index"] = args.bit_index
+            if args.num_bits != 0:
+                fault_args["num-bits"] = args.num_bits
+        else:
+            fault_args["fault-type"] = "register"
+            if args.reg_target:
+                fault_args["reg-target"] = args.reg_target
+            if args.bit_index != 0:
+                fault_args["bit-index"] = args.bit_index
 
         norm_fault_args = {k.replace('-', '_'): v for k, v in fault_args.items()}
         tasks.append((norm_fault_args, i))
@@ -518,6 +556,10 @@ def main():
     parser.add_argument("--reg-target", type=str, default="")
     parser.add_argument("--bit-index", type=int, default=0)
     parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument("--mem-target", type=str, default=None, help="Precise memory address for deterministic faults (precise workflows only).")
+    parser.add_argument("--mem-addr-start", type=str, default=None, help="Start of the memory address range for random memory faults (hex or decimal).")
+    parser.add_argument("--mem-addr-end", type=str, default=None, help="End (exclusive) of the memory address range for random memory faults (hex or decimal).")
+    parser.add_argument("--mem-size", type=int, default=4, help="Access size in bytes for memory faults (1,2,4,8,...).")
     parser.add_argument("--debug", action="store_true", help="Enable the --debug-flags=Faulter flag for gem5.")
     # Golden baseline path
     parser.add_argument("--golden-outdir", type=str, help="Path to the golden run folder (must contain baseline.json)")

@@ -80,6 +80,8 @@ def main():
     # Memory fault params (optional)
     parser.add_argument("--fault-type", type=str, default="register", help="Type of fault: register or memory")
     parser.add_argument("--mem-target", type=str, default="0x0", help="Memory address for fault injection (hex)")
+    parser.add_argument("--mem-addr-start", type=str, default=None, help="Start of memory address range for random mode (hex or decimal)")
+    parser.add_argument("--mem-addr-end", type=str, default=None, help="End (exclusive) of memory address range for random mode (hex or decimal)")
     parser.add_argument("--mem-size", type=int, default=4, help="Memory access size (1, 2, 4, or 8)")
     args = parser.parse_args()
 
@@ -104,30 +106,45 @@ def main():
         fault_type = getattr(args, 'fault_type', 'register')
         
         if fault_type == "memory":
-            # Create MemFaultInjector
+            # Determine parameters based on mode
+            mem_target_addr = 0
+            mem_addr_start = 0
+            mem_addr_end = 0
+
+            if args.mode == 0:
+                if args.mem_addr_start is None or args.mem_addr_end is None:
+                    raise ValueError("Random memory faults require --mem-addr-start and --mem-addr-end")
+                try:
+                    mem_addr_start = int(args.mem_addr_start, 0)
+                    mem_addr_end = int(args.mem_addr_end, 0)
+                except ValueError as exc:
+                    raise ValueError(f"Invalid memory range value: {exc}")
+                if mem_addr_end <= mem_addr_start:
+                    raise ValueError("--mem-addr-end must be greater than --mem-addr-start for memory faults")
+            else:
+                try:
+                    mem_target_addr = int(args.mem_target, 0)
+                except ValueError:
+                    print(f"Warning: Invalid memory address {args.mem_target}, using 0x0")
+                    mem_target_addr = 0
+
             print("Creating MemFaultInjector with params:", {
                 "mode": args.mode,
                 "num_faults": args.num_faults,
                 "first_delay": args.first_delay,
                 "tick_start": args.tick_start,
                 "delay": args.delay,
-                "mem_target": args.mem_target,
+                "mem_target": hex(mem_target_addr),
+                "mem_addr_start": hex(mem_addr_start) if mem_addr_start else None,
+                "mem_addr_end": hex(mem_addr_end) if mem_addr_end else None,
                 "bit_index": args.bit_index,
                 "num_bits": args.num_bits,
                 "mem_size": args.mem_size,
                 "seed": args.seed,
             })
-            
-            # Parse memory address (support hex notation)
-            try:
-                mem_addr = int(args.mem_target, 0)  # 0 base auto-detects hex/dec
-            except ValueError:
-                print(f"Warning: Invalid memory address {args.mem_target}, using 0x0")
-                mem_addr = 0
 
             system_path = board.path()
             if system_path.startswith("<orphan"):
-                # Board gets attached under Root as "board" right before instantiate.
                 system_path = "board"
             
             injector = MemFaultInjector(
@@ -136,7 +153,9 @@ def main():
                 first_delay=args.first_delay,
                 tick_start=args.tick_start,
                 delay=args.delay,
-                mem_target=mem_addr,
+                mem_target=mem_target_addr,
+                mem_addr_start=mem_addr_start,
+                mem_addr_end=mem_addr_end,
                 bit_index=args.bit_index,
                 num_bits=args.num_bits,
                 mem_size=args.mem_size,
