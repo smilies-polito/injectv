@@ -368,3 +368,98 @@ m5 exit
     print(f"Extracted line: {cm_line}")
     outcome, desc = classify_countermeasure_outcome(cm_line)
     print(f"Classification: {outcome} - {desc}")
+
+
+def parse_unified_fault_file(fault_file_path):
+    """
+    Parse a fault file supporting both register and memory faults.
+    
+    Format:
+        Lines without prefix or with 'R' prefix: Register faults
+        Lines with 'M' prefix: Memory faults
+    
+    Register fault format (7 fields):
+        mode, first_delay, tick_start, delay, reg_target, bit_index, num_bits
+    
+    Memory fault format (7 fields):
+        mode, first_delay, tick_start, delay, mem_address, bit_index, num_bits
+    
+    Args:
+        fault_file_path (str): Path to fault file
+    
+    Returns:
+        tuple: (register_faults, memory_faults)
+            - register_faults: list of dicts with register fault parameters
+            - memory_faults: list of dicts with memory fault parameters
+    
+    Example:
+        Register fault:
+            1,0,641435737000,500,x12,0,1
+        
+        Memory fault:
+            M1,0,641435737000,500,0x80010000,0,1
+    """
+    register_faults = []
+    memory_faults = []
+    
+    try:
+        with open(fault_file_path, 'r') as f:
+            lines = f.readlines()
+    except FileNotFoundError:
+        print(f"Error: Fault file not found at {fault_file_path}")
+        return None, None
+    
+    for line_num, line in enumerate(lines, 1):
+        line = line.strip()
+        
+        # Skip empty lines and comments
+        if not line or line.startswith('#'):
+            continue
+        
+        # Check for memory fault marker
+        is_memory = False
+        if line.startswith('M'):
+            is_memory = True
+            line = line[1:]  # Remove 'M' prefix
+        elif line.startswith('R'):
+            line = line[1:]  # Remove 'R' prefix (optional)
+        
+        try:
+            parts = [p.strip() for p in line.split(',')]
+            
+            if len(parts) < 7:
+                print(f"Warning: Line {line_num} has insufficient fields (need 7, got {len(parts)})")
+                continue
+            
+            # Common parameters for both fault types
+            # Format: mode, first_delay, tick_start, delay, target, bit_index, num_bits
+            fault = {
+                'mode': int(parts[0]),
+                'num_faults': 1,  # In precise mode, always 1 fault per line
+                'first_delay': int(parts[1]),
+                'tick_start': int(parts[2]),
+                'delay': int(parts[3]),
+                'bit_index': int(parts[5]),
+                'num_bits': int(parts[6]),
+            }
+            
+            if is_memory:
+                # Memory fault: parts[4] is memory address (supports hex with 0x notation)
+                try:
+                    fault['mem_address'] = int(parts[4], 0)  # 0 base auto-detects hex/dec
+                except ValueError as ve:
+                    print(f"Warning: Error parsing line {line_num}: {ve}")
+                    continue
+                fault['mem_size'] = int(parts[7], 0) if len(parts) > 7 else 4  # Default 4 bytes
+                memory_faults.append(fault)
+            else:
+                # Register fault: parts[4] is register name (e.g., "x10", "f5")
+                fault['reg_target'] = parts[4]
+                register_faults.append(fault)
+        
+        except (ValueError, IndexError) as e:
+            print(f"Warning: Error parsing line {line_num}: {e}")
+            continue
+    
+    return register_faults, memory_faults
+

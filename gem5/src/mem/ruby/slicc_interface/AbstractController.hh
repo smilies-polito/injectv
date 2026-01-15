@@ -404,21 +404,6 @@ class AbstractController : public ClockedObject, public Consumer
     friend class RubyPrefetcherProxy;
 
   protected:
-    /**
-     * Optional helper to corrupt data coming back from main memory.
-     *
-     * This implements a simple, per-controller, main-memory fault injector
-     * driven by the RubyController Python parameters defined in
-     * mem/ruby/slicc_interface/Controller.py.
-     *
-     * If enabled, it XORs a caller-specified mask into the first word of the
-     * cache line of matching responses at or after a given tick.
-     */
-    void maybeInjectMemoryFault(PacketPtr pkt);
-
-    /** Internal flag to enforce mem_fi_once (inject at most once). */
-    bool memFiInjectedOnce;
-
     const NodeID m_version;
     MachineID m_machineID;
     const NodeID m_clusterID;

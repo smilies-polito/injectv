@@ -1,10 +1,11 @@
 Import('*')
 
-# Register the Python SimObject description
+# Register the Python SimObject descriptions
 SimObject('FaultInjector.py', sim_objects=['FaultInjector'])
+SimObject('memFaultInjector.py', sim_objects=['MemFaultInjector'])
 
 DebugFlag('Faulter')
 
 # Register C++ sources
 Source('fault_injector.cc', 'fault_injector.hh')
-
+Source('mem_fault_injector.cc', 'mem_fault_injector.hh')

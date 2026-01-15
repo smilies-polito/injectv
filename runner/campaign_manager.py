@@ -43,6 +43,7 @@ import time
 import json
 import uuid
 import multiprocessing as mp
+import sysconfig
 import functools
 import re
 from collections import Counter, defaultdict
@@ -79,12 +80,19 @@ def run_gem5_subprocess(instance_args, instance_id, gem5_bin, script, script_arg
     cmd = [gem5_bin] + ["--outdir", outdir] + extra_gem5_opts + [script] + script_args + instance_cmd_args
     print(f"[manager] Running: {' '.join(cmd)}")
 
+    # Prepare environment with LD_LIBRARY_PATH for Python shared libraries
+    env = os.environ.copy()
+    libdir = sysconfig.get_config_var('LIBDIR')
+    if libdir:
+        env['LD_LIBRARY_PATH'] = f"{libdir}:{env.get('LD_LIBRARY_PATH', '')}"
+
     try:
         result = subprocess.run(
             cmd,
             capture_output=True,
             text=True,
-            timeout=timeout_val
+            timeout=timeout_val,
+            env=env
         )
         end_time = time.time()
         elapsed_time = end_time - start_time
@@ -287,54 +295,77 @@ def golden_run(args, gem5_bin):
 def run_precise_campaign(args, gem5_bin, golden_time_seconds):
     """
     Runs a precise fault injection campaign from a fault list file.
+    Supports both register and memory faults from the same file.
+    
+    Fault file format:
+        - Lines without prefix or with 'R' prefix: Register faults
+        - Lines with 'M' prefix: Memory faults
+    
+    Register fault: mode,num_faults,first_delay,tick_start,delay,reg_target,bit_index,num_bits
+    Memory fault:   Mmode,num_faults,first_delay,tick_start,delay,mem_address,bit_index,num_bits
     """
     fault_list_path = args.fault_list_file
     if not os.path.exists(fault_list_path):
         print(f"Error: Fault list file not found at {fault_list_path}")
         return []
 
+    # Import the unified parser from attack_parser_correct
+    from attack_parser_correct import parse_unified_fault_file
+    
+    # Parse faults (both register and memory)
+    register_faults, memory_faults = parse_unified_fault_file(fault_list_path)
+    
+    if register_faults is None:
+        print("Error parsing fault file")
+        return []
+    
+    # Create tasks for each fault
     tasks = []
+    task_id = 0
+    
+    # Process register faults
+    for fault in register_faults:
+        fault_args = {
+            "mode": 1,  # Precise mode for register faults
+            "num_faults": fault['num_faults'],
+            "first_delay": fault['first_delay'],
+            "tick_start": fault['tick_start'],
+            "delay": fault['delay'],
+            "reg_target": fault['reg_target'],
+            "bit_index": fault['bit_index'],
+            "num_bits": fault['num_bits'],
+            "fault_type": "register"
+        }
+        norm_fault_args = {k.replace('-', '_'): v for k, v in fault_args.items()}
+        tasks.append((norm_fault_args, task_id))
+        task_id += 1
+    
+    # Process memory faults
+    for fault in memory_faults:
+        fault_args = {
+            "mode": 1,  # Precise mode for memory faults
+            "num_faults": fault['num_faults'],
+            "first_delay": fault['first_delay'],
+            "tick_start": fault['tick_start'],
+            "delay": fault['delay'],
+            "mem_target": hex(fault['mem_address']),  # Convert to hex for clarity
+            "mem_size": fault.get('mem_size', 4),
+            "bit_index": fault['bit_index'],
+            "num_bits": fault['num_bits'],
+            "fault_type": "memory"
+        }
+        norm_fault_args = {k.replace('-', '_'): v for k, v in fault_args.items()}
+        tasks.append((norm_fault_args, task_id))
+        task_id += 1
+    
+    if not tasks:
+        print("No valid tasks found in the fault list file. Exiting.")
+        return []
+    
+    print(f"\n [precise] Parsed {len(register_faults)} register faults and {len(memory_faults)} memory faults \n")
 
-    # Read and parse the fault list file
-    with open(fault_list_path, 'r') as f:
-        lines = f.readlines()
-
-    for i, line in enumerate(lines):
-        line = line.strip()
-        if not line or line.startswith('#'):
-            continue  # Skip empty lines and comments
-
-        try:
-            # Split the line by comma and convert to appropriate types
-            parts = line.split(',')
-            if len(parts) != 7:
-                raise ValueError("Incorrect number of parameters")
-
-            num_faults = int(parts[0])
-            first_delay = int(parts[1])
-            tick_start = int(parts[2])
-            delay = int(parts[3])
-            reg_target = parts[4].strip()
-            bit_index = int(parts[5])
-            num_bits = int(parts[6])
-
-            # Prepare the fault arguments for this specific run
-            fault_args = {
-                "num-faults": num_faults,
-                "first-delay": first_delay,
-                "tick-start": tick_start,
-                "delay": delay,
-                "reg-target": reg_target,
-                "bit-index": bit_index,
-                "num-bits": num_bits,
-                "mode": 1 # Mode 1 for precise fault injection
-            }
-            norm_fault_args = {k.replace('-', '_'): v for k, v in fault_args.items()}
-            tasks.append((norm_fault_args, i))
-
-        except (ValueError, IndexError) as e:
-            print(f"Error parsing line {i+1} in fault list file: {line.strip()}. Error: {e}")
-            continue
+    script_dir = os.path.dirname(os.path.abspath(__file__))
+    script = os.path.join(script_dir, "restore_and_run.py")
 
     if not tasks:
         print("No valid tasks found in the fault list file. Exiting.")

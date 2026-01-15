@@ -66,8 +66,7 @@ AbstractController::AbstractController(const Params &p)
       memoryPort(csprintf("%s.memory", name()), this),
       addrRanges(p.addr_ranges.begin(), p.addr_ranges.end()),
       mRetryRespEvent{*this, false},
-      stats(this),
-      memFiInjectedOnce(false)
+      stats(this)
 {
     if (m_version == 0) {
         // Combine the statistics from all controllers
@@ -381,10 +380,6 @@ AbstractController::recvTimingResp(PacketPtr pkt)
     gem5_assert(memRspQueue);
     gem5_assert(pkt->isResponse());
 
-    // Give the fault injector a chance to corrupt data coming back from
-    // main memory before it is wrapped into a Ruby MemoryMsg.
-    maybeInjectMemoryFault(pkt);
-
     if (!memRspQueue->areNSlotsAvailable(1, curTick())) {
         m_mem_ctrl_waiting_retry = true;
         return false;
@@ -419,49 +414,6 @@ AbstractController::recvTimingResp(PacketPtr pkt)
         m_ruby_system->getRandomization(), m_ruby_system->getWarmupEnabled());
     delete pkt;
     return true;
-}
-
-void
-AbstractController::maybeInjectMemoryFault(PacketPtr pkt)
-{
-    const auto &p = params();
-
-    // Global enable.
-    if (!p.mem_fi_enable)
-        return;
-
-    // Respect one-shot behaviour if requested.
-    if (p.mem_fi_once && memFiInjectedOnce)
-        return;
-
-    // Only operate on read responses that carry data.
-    if (!pkt->isRead())
-        return;
-
-    // Start time gate.
-    if (curTick() < p.mem_fi_start_tick)
-        return;
-
-    // Address filter (line address); mem_fi_addr == 0 means "match any".
-    Addr line_addr = makeLineAddress(pkt->getAddr());
-    if (p.mem_fi_addr != 0 && line_addr != p.mem_fi_addr)
-        return;
-
-    // Apply XOR mask into the first word of the line.
-    // mem_fi_mask == 0 is effectively a no-op.
-    if (p.mem_fi_mask == 0)
-        return;
-
-    uint8_t *data = pkt->getPtr<uint8_t>();
-    if (!data)
-        return;
-
-    // We assume the first word of the cache line is at offset 0.
-    Addr *word = reinterpret_cast<Addr *>(data);
-    *word ^= p.mem_fi_mask;
-
-    if (p.mem_fi_once)
-        memFiInjectedOnce = true;
 }
 
 Tick
