@@ -1,0 +1,37 @@
+#!/bin/sh +x
+# /etc/rcS
+
+export PATH=/sbin:/bin:/usr/sbin:/usr/bin
+
+# --- normal boot setup ---
+mount -t tmpfs  tmpfs  /tmp -o noexec,nosuid,nodev
+mount -t sysfs  sysfs  /sys
+mount -t proc   proc   /proc
+
+mkdir /dev/pts
+mount -t devpts devpts /dev/pts
+
+mkdir /dev/shm
+mount -t tmpfs  tmpfs  /dev/shm
+
+mount -o noatime -t tmpfs  tmpfs /mnt
+mkdir /mnt/nfs
+
+hostname UCanLinux
+
+
+dmesg -n 1
+echo 0 > /proc/sys/kernel/printk 2>/dev/null || true
+
+
+sleep 2
+
+echo "[guest] Running m5 exit now..."
+/sbin/m5 exit >/dev/ttyS0 2>&1 || echo "[guest] m5 exit failed with $?"
+
+# --- Phase 2: after restore, run VerifyPIN ---
+echo "[guest] Restored. Running VerifyPIN..."
+
+/root/usr/local/bin/verifypin_0
+
+/sbin/m5 exit 0
