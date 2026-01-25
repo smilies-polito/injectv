@@ -45,11 +45,12 @@ import uuid
 import multiprocessing as mp
 import functools
 import re
+import difflib
 from collections import Counter, defaultdict
 import attack_parser as ap
 
 
-def run_gem5_subprocess(instance_args, instance_id, gem5_bin, script, script_args, outdir_base, timeout, extra_gem5_opts=None):
+def run_gem5_subprocess(instance_args, instance_id, gem5_bin, script, script_args, outdir_base, timeout, golden_path, extra_gem5_opts=None, diffTrace=False):
     """
     Launches a gem5 subprocess and returns the result code, output, and elapsed time.
     """
@@ -99,6 +100,9 @@ def run_gem5_subprocess(instance_args, instance_id, gem5_bin, script, script_arg
         if result.returncode == 0:
             res = ap.parserAttack(outdir)
             print(f"Instance {instance_id} finished. Result code: {res}")
+            if diffTrace:
+                print("Running diff generator")
+                genDiff(outdir,golden_path)
             return res, elapsed_time, result.stdout
         else:
             print(f"Instance {instance_id} failed with code {result.returncode} error: {result.stderr}")
@@ -121,7 +125,88 @@ def make_run_outdir(prefix):
     runid = uuid.uuid4().hex[:8]
     return os.path.join(prefix, runid)
 
-def run_random_campaign(args, gem5_bin, golden_time_seconds):
+
+def split_timestamp(line):
+    """
+    Returns (timestamp, rest_of_line)
+    """
+    TIMESTAMP_RE = re.compile(r'^(\d+:\s*)')
+
+    m = TIMESTAMP_RE.match(line)
+    if m:
+        return m.group(1), line[m.end():]
+    return "", line
+
+def genDiff(run_trace_dir, golden_dir):
+    """
+    Generate diff file between run trace and golden trace,
+    ignoring timestamps for comparison but preserving them in output.
+
+    The run trace is deleted afterward to save space.
+    Golden trace is never modified.
+
+    Expected layout:
+      golden_dir/instance_0/trace
+      run_trace_dir/trace
+    """
+
+    golden_trace = os.path.join(golden_dir, "instance_0", "trace")
+    run_trace = os.path.join(run_trace_dir, "trace")
+    diff_path = os.path.join(run_trace_dir, "trace.diff")
+
+    if not os.path.isfile(golden_trace):
+        raise FileNotFoundError(f"Golden trace not found: {golden_trace}")
+
+    if not os.path.isfile(run_trace):
+        raise FileNotFoundError(f"Run trace not found: {run_trace}")
+
+    # Read traces
+    with open(golden_trace, "r", encoding="utf-8") as f:
+        golden_raw = f.readlines()
+
+    with open(run_trace, "r", encoding="utf-8") as f:
+        run_raw = f.readlines()
+
+    # Split timestamps from content
+    golden_ts, golden_body = zip(*(split_timestamp(l) for l in golden_raw)) if golden_raw else ([], [])
+    run_ts, run_body = zip(*(split_timestamp(l) for l in run_raw)) if run_raw else ([], [])
+
+    matcher = difflib.SequenceMatcher(None, golden_body, run_body)
+
+    diff_lines = []
+    diff_lines.append(f"--- GOLDEN:{golden_trace}")
+    diff_lines.append(f"+++ RUN:{run_trace}")
+
+    for tag, i1, i2, j1, j2 in matcher.get_opcodes():
+        if tag == "equal":
+            continue
+
+        diff_lines.append(
+            f"@@ -{i1 + 1},{i2 - i1} +{j1 + 1},{j2 - j1} @@"
+        )
+
+        if tag in ("replace", "delete"):
+            for i in range(i1, i2):
+                diff_lines.append(f"-{golden_ts[i]}{golden_body[i]}")
+
+        if tag in ("replace", "insert"):
+            for j in range(j1, j2):
+                diff_lines.append(f"+{run_ts[j]}{run_body[j]}")
+
+    # Write diff (only if differences exist)
+    if len(diff_lines) > 2:
+        with open(diff_path, "w", encoding="utf-8") as out:
+            out.write("\n".join(diff_lines))
+    else:
+        #TODO still need this ?
+        with open(diff_path, "w", encoding="utf-8") as out:
+            out.write("# No instruction differences (timestamps ignored)\n")
+
+    # Delete the run trace to save space
+    os.remove(run_trace)
+
+
+def run_random_campaign(args, gem5_bin, golden_time_seconds, golden_path, diffTrace):
     """
     Orchestrates the parallel execution of gem5 simulations, collecting results including duration.
     """
@@ -160,7 +245,11 @@ def run_random_campaign(args, gem5_bin, golden_time_seconds):
 
     extra_gem5_opts = ["--debug-flags=Faulter"]
     if args.debug:
-        print("DO NOT USE DEBUG with random it will generate huge amount of logs: disabled be default")
+        print("DO NOT USE DEBUG with random it will generate huge amount of logs: disabled be default") #TODO refactor warning
+        extra_gem5_opts = [
+            f"--debug-flags=Exec,-ExecKernel,Faulter",
+            f"--debug-file=trace",
+        ]
 
 
     # The static arguments for functools.partial
@@ -172,6 +261,8 @@ def run_random_campaign(args, gem5_bin, golden_time_seconds):
         outdir_base=args.outdir_prefix,
         timeout=golden_time_seconds,
         extra_gem5_opts=extra_gem5_opts,
+        golden_path=golden_path,
+        diffTrace=diffTrace,
     )
 
     # Use a regular list to store the processed results
@@ -224,7 +315,9 @@ def prepare_boot(args,gem5_bin):
         script_args, 
         outdir_base, 
         timeout, 
-        extra_gem5_opts
+        extra_gem5_opts= extra_gem5_opts,
+        golden_path="",
+        diffTrace=False
     )
 
     print(f"[prepare] code={code} elapsed={elapsed:.1f}s")
@@ -238,13 +331,13 @@ def golden_run(args, gem5_bin):
     # Debug trace output
     debugFile = os.path.join(args.outdir, "trace") #TODO fix for others ( not needed)
 
-    cpu="TIMING"
+    cpu="ATOMIC"
 
     # gem5 binary options (must come before script path)
     extra_gem5_opts = []
     if args.debug :
         extra_gem5_opts = [
-            f"--debug-flags=ExecAll,Faulter",
+            f"--debug-flags=Exec,-ExecKernel,Faulter",
             f"--debug-file=trace",
         ]
 
@@ -274,13 +367,15 @@ def golden_run(args, gem5_bin):
         script_args,
         outdir_base,
         timeout,
-        extra_gem5_opts
-    )
+        extra_gem5_opts=extra_gem5_opts,
+        golden_path="",
+        diffTrace=False
+    )#Make sure to run with no diff
     # Process the results
     print(f"[golden] code={code} elapsed={elapsed:.1f}s")
     return code, elapsed, out
 
-def run_precise_campaign(args, gem5_bin, golden_time_seconds):
+def run_precise_campaign(args, gem5_bin, golden_time_seconds, golden_path, diffTrace=False):
     """
     Runs a precise fault injection campaign from a fault list file.
     """
@@ -352,7 +447,8 @@ def run_precise_campaign(args, gem5_bin, golden_time_seconds):
 
     extra_gem5_opts = ["--debug-flags=Faulter"]
     if args.debug:
-        extra_gem5_opts.append("--debug-flags=ExecAll")
+        extra_gem5_opts.append("--debug-flags=Exec,-ExecKernel")
+        extra_gem5_opts.append("--debug-file=trace")
 
     partial_run_gem5 = functools.partial(
         run_gem5_subprocess,
@@ -362,6 +458,8 @@ def run_precise_campaign(args, gem5_bin, golden_time_seconds):
         outdir_base=args.outdir_prefix,
         timeout=golden_time_seconds,
         extra_gem5_opts=extra_gem5_opts,
+        golden_path=golden_path,
+        diffTrace=diffTrace,
     )
 
     processed_results = []
@@ -486,6 +584,7 @@ def main():
     parser.add_argument("--debug", action="store_true", help="Enable the --debug-flags=Faulter flag for gem5.")
     # Golden baseline path
     parser.add_argument("--golden-outdir", type=str, help="Path to the golden run folder (must contain baseline.json)")
+    parser.add_argument("--diff-trace", action="store_true", help="Used for (random) or (precise) needs --debug, generates diff between golden trace and run trace and saves it in run folder")
 
     args = parser.parse_args()
 
@@ -529,12 +628,12 @@ def main():
             sys.exit(1)
 
         if args.mode == "random":
-            results = run_random_campaign(args, args.gem5, golden_time)
+            results = run_random_campaign(args, args.gem5, golden_time, args.golden_outdir, args.diff_trace)
         else:  # precise
             if not args.fault_list_file:
                 print("Error: --fault-list-file is required for precise mode.")
                 sys.exit(1)
-            results = run_precise_campaign(args, args.gem5, golden_time)
+            results = run_precise_campaign(args, args.gem5, golden_time, args.golden_outdir, args.diff_trace)
 
         # write campaign summary
         summary_path = os.path.join(args.outdir_prefix, "campaign_summary.json")
