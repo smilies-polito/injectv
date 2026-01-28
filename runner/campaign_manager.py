@@ -43,11 +43,12 @@ import time
 import json
 import uuid
 import multiprocessing as mp
+import sysconfig
 import functools
 import re
 import difflib
 from collections import Counter, defaultdict
-import attack_parser as ap
+import attack_parser_correct as ap
 
 
 def run_gem5_subprocess(instance_args, instance_id, gem5_bin, script, script_args, outdir_base, timeout, golden_path, extra_gem5_opts=None, diffTrace=False):
@@ -80,12 +81,19 @@ def run_gem5_subprocess(instance_args, instance_id, gem5_bin, script, script_arg
     cmd = [gem5_bin] + ["--outdir", outdir] + extra_gem5_opts + [script] + script_args + instance_cmd_args
     print(f"[manager] Running: {' '.join(cmd)}")
 
+    # Prepare environment with LD_LIBRARY_PATH for Python shared libraries
+    env = os.environ.copy()
+    libdir = sysconfig.get_config_var('LIBDIR')
+    if libdir:
+        env['LD_LIBRARY_PATH'] = f"{libdir}:{env.get('LD_LIBRARY_PATH', '')}"
+
     try:
         result = subprocess.run(
             cmd,
             capture_output=True,
             text=True,
-            timeout=timeout_val
+            timeout=timeout_val,
+            env=env
         )
         end_time = time.time()
         elapsed_time = end_time - start_time
@@ -98,15 +106,17 @@ def run_gem5_subprocess(instance_args, instance_id, gem5_bin, script, script_arg
             f.write(result.stderr)
 
         if result.returncode == 0:
-            res = ap.parserAttack(outdir)
-            print(f"Instance {instance_id} finished. Result code: {res}")
+            outcome, info = ap.parserAttack(outdir)
+            print(f"Instance {instance_id} finished. Result: {outcome}")
             if diffTrace:
                 print("Running diff generator")
-                genDiff(outdir,golden_path)
-            return res, elapsed_time, result.stdout
+                genDiff(outdir, golden_path)
+            if info.get("outcome_description"):
+                print(f"  Details: {info['outcome_description']}")
+            return (outcome, info), elapsed_time, result.stdout
         else:
             print(f"Instance {instance_id} failed with code {result.returncode} error: {result.stderr}")
-            return "CRASH", elapsed_time, result.stderr
+            return ("CRASH", {"error": "Subprocess failed", "returncode": result.returncode, "stderr": result.stderr}), elapsed_time, result.stderr
 
     except subprocess.TimeoutExpired:
         end_time = time.time()
@@ -114,7 +124,7 @@ def run_gem5_subprocess(instance_args, instance_id, gem5_bin, script, script_arg
         print(f"Instance {instance_id} timed out after {timeout_val} seconds")
         with open(log_file_path, "w") as f:
             f.write(f"Simulation timed out after {timeout_val} seconds.")
-        return "TIMEOUT", elapsed_time, ""
+        return ("TIMEOUT", {"error": "Simulation timed out", "timeout_seconds": timeout_val}), elapsed_time, ""
     except FileNotFoundError:
         end_time = time.time()
         elapsed_time = end_time - start_time
@@ -212,6 +222,26 @@ def run_random_campaign(args, gem5_bin, golden_time_seconds, golden_path, diffTr
     """
     tasks = []
     base_seed = args.seed if args.seed != 0 else int(time.time())
+    mem_range_start_raw = getattr(args, "mem_addr_start", None)
+    mem_range_end_raw = getattr(args, "mem_addr_end", None)
+    use_memory_fault = mem_range_start_raw is not None or mem_range_end_raw is not None
+
+    if use_memory_fault:
+        if not mem_range_start_raw or not mem_range_end_raw:
+            print("Error: both --mem-addr-start and --mem-addr-end are required for random memory faults.")
+            sys.exit(1)
+        try:
+            mem_addr_start = int(mem_range_start_raw, 0)
+            mem_addr_end = int(mem_range_end_raw, 0)
+        except ValueError as exc:
+            print(f"Error: invalid memory range value ({exc})")
+            sys.exit(1)
+        if mem_addr_end <= mem_addr_start:
+            print("Error: --mem-addr-end must be greater than --mem-addr-start for memory faults.")
+            sys.exit(1)
+    else:
+        mem_addr_start = None
+        mem_addr_end = None
 
     for i in range(args.num_sims):
         fault_args = {
@@ -223,6 +253,24 @@ def run_random_campaign(args, gem5_bin, golden_time_seconds, golden_path, diffTr
             "num-bits": args.num_bits,
             "seed": base_seed + i,
         }
+
+        if use_memory_fault:
+            fault_args.update({
+                "fault-type": "memory",
+                "mem-addr-start": hex(mem_addr_start),
+                "mem-addr-end": hex(mem_addr_end),
+                "mem-size": args.mem_size,
+            })
+            if args.bit_index != 0:
+                fault_args["bit-index"] = args.bit_index
+            if args.num_bits != 0:
+                fault_args["num-bits"] = args.num_bits
+        else:
+            fault_args["fault-type"] = "register"
+            if args.reg_target:
+                fault_args["reg-target"] = args.reg_target
+            if args.bit_index != 0:
+                fault_args["bit-index"] = args.bit_index
 
         norm_fault_args = {k.replace('-', '_'): v for k, v in fault_args.items()}
         tasks.append((norm_fault_args, i))
@@ -320,7 +368,9 @@ def prepare_boot(args,gem5_bin):
         diffTrace=False
     )
 
-    print(f"[prepare] code={code} elapsed={elapsed:.1f}s")
+    # Handle tuple return from parserAttack
+    outcome = code[0] if isinstance(code, tuple) else code
+    print(f"[prepare] code={outcome} elapsed={elapsed:.1f}s")
     return code, elapsed, out
 
 
@@ -378,54 +428,77 @@ def golden_run(args, gem5_bin):
 def run_precise_campaign(args, gem5_bin, golden_time_seconds, golden_path, diffTrace=False):
     """
     Runs a precise fault injection campaign from a fault list file.
+    Supports both register and memory faults from the same file.
+    
+    Fault file format:
+        - Lines without prefix or with 'R' prefix: Register faults
+        - Lines with 'M' prefix: Memory faults
+    
+    Register fault: mode,num_faults,first_delay,tick_start,delay,reg_target,bit_index,num_bits
+    Memory fault:   Mmode,num_faults,first_delay,tick_start,delay,mem_address,bit_index,num_bits
     """
     fault_list_path = args.fault_list_file
     if not os.path.exists(fault_list_path):
         print(f"Error: Fault list file not found at {fault_list_path}")
         return []
 
+    # Import the unified parser from attack_parser_correct
+    from attack_parser_correct import parse_unified_fault_file
+    
+    # Parse faults (both register and memory)
+    register_faults, memory_faults = parse_unified_fault_file(fault_list_path)
+    
+    if register_faults is None:
+        print("Error parsing fault file")
+        return []
+    
+    # Create tasks for each fault
     tasks = []
+    task_id = 0
+    
+    # Process register faults
+    for fault in register_faults:
+        fault_args = {
+            "mode": 1,  # Precise mode for register faults
+            "num_faults": fault['num_faults'],
+            "first_delay": fault['first_delay'],
+            "tick_start": fault['tick_start'],
+            "delay": fault['delay'],
+            "reg_target": fault['reg_target'],
+            "bit_index": fault['bit_index'],
+            "num_bits": fault['num_bits'],
+            "fault_type": "register"
+        }
+        norm_fault_args = {k.replace('-', '_'): v for k, v in fault_args.items()}
+        tasks.append((norm_fault_args, task_id))
+        task_id += 1
+    
+    # Process memory faults
+    for fault in memory_faults:
+        fault_args = {
+            "mode": 1,  # Precise mode for memory faults
+            "num_faults": fault['num_faults'],
+            "first_delay": fault['first_delay'],
+            "tick_start": fault['tick_start'],
+            "delay": fault['delay'],
+            "mem_target": hex(fault['mem_address']),  # Convert to hex for clarity
+            "mem_size": fault.get('mem_size', 4),
+            "bit_index": fault['bit_index'],
+            "num_bits": fault['num_bits'],
+            "fault_type": "memory"
+        }
+        norm_fault_args = {k.replace('-', '_'): v for k, v in fault_args.items()}
+        tasks.append((norm_fault_args, task_id))
+        task_id += 1
+    
+    if not tasks:
+        print("No valid tasks found in the fault list file. Exiting.")
+        return []
+    
+    print(f"\n [precise] Parsed {len(register_faults)} register faults and {len(memory_faults)} memory faults \n")
 
-    # Read and parse the fault list file
-    with open(fault_list_path, 'r') as f:
-        lines = f.readlines()
-
-    for i, line in enumerate(lines):
-        line = line.strip()
-        if not line or line.startswith('#'):
-            continue  # Skip empty lines and comments
-
-        try:
-            # Split the line by comma and convert to appropriate types
-            parts = line.split(',')
-            if len(parts) != 7:
-                raise ValueError("Incorrect number of parameters")
-
-            num_faults = int(parts[0])
-            first_delay = int(parts[1])
-            tick_start = int(parts[2])
-            delay = int(parts[3])
-            reg_target = parts[4].strip()
-            bit_index = int(parts[5])
-            num_bits = int(parts[6])
-
-            # Prepare the fault arguments for this specific run
-            fault_args = {
-                "num-faults": num_faults,
-                "first-delay": first_delay,
-                "tick-start": tick_start,
-                "delay": delay,
-                "reg-target": reg_target,
-                "bit-index": bit_index,
-                "num-bits": num_bits,
-                "mode": 1 # Mode 1 for precise fault injection
-            }
-            norm_fault_args = {k.replace('-', '_'): v for k, v in fault_args.items()}
-            tasks.append((norm_fault_args, i))
-
-        except (ValueError, IndexError) as e:
-            print(f"Error parsing line {i+1} in fault list file: {line.strip()}. Error: {e}")
-            continue
+    script_dir = os.path.dirname(os.path.abspath(__file__))
+    script = os.path.join(script_dir, "restore_and_run.py")
 
     if not tasks:
         print("No valid tasks found in the fault list file. Exiting.")
@@ -527,7 +600,7 @@ def extract_campaign_statistics(summary_path, outdir):
                 "num_bits": int(match.group(5)),
             })
 
-        if outcome == "SUCCESS":
+        if outcome in ["SUCCESS", "SILENT_ERROR"]: 
             successful_runs.append({
                 "instance_id": run_id,
                 "fault_args": fault_args,
@@ -581,6 +654,10 @@ def main():
     parser.add_argument("--reg-target", type=str, default="")
     parser.add_argument("--bit-index", type=int, default=0)
     parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument("--mem-target", type=str, default=None, help="Precise memory address for deterministic faults (precise workflows only).")
+    parser.add_argument("--mem-addr-start", type=str, default=None, help="Start of the memory address range for random memory faults (hex or decimal).")
+    parser.add_argument("--mem-addr-end", type=str, default=None, help="End (exclusive) of the memory address range for random memory faults (hex or decimal).")
+    parser.add_argument("--mem-size", type=int, default=4, help="Access size in bytes for memory faults (1,2,4,8,...).")
     parser.add_argument("--debug", action="store_true", help="Enable the --debug-flags=Faulter flag for gem5.")
     # Golden baseline path
     parser.add_argument("--golden-outdir", type=str, help="Path to the golden run folder (must contain baseline.json)")
@@ -593,13 +670,15 @@ def main():
 
     if args.mode == "prepare":
         code, elapsed, out = prepare_boot(args, args.gem5)
-        print(f"Prepare done: {code} in {elapsed:.1f}s")
-        sys.exit(0 if code == "SUCCESS" else 1)
+        outcome = code[0] if isinstance(code, tuple) else code
+        print(f"Prepare done: {outcome} in {elapsed:.1f}s")
+        sys.exit(0 if outcome == "SUCCESS" else 1)
 
     if args.mode == "golden":
         # Golden run explicitly requested
         code, elapsed, out = golden_run(args, args.gem5)
-        if "NO_EFFECT" in code:
+        outcome = code[0] if isinstance(code, tuple) else code
+        if outcome in ["NO_EFFECT", "HANG"]:
             baseline_file = os.path.join(args.outdir, "baseline.json")
             with open(baseline_file, "w") as f:
                 json.dump({"rc": code, "elapsed": elapsed}, f, indent=2)
