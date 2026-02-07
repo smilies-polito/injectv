@@ -381,7 +381,7 @@ def golden_run(args, gem5_bin):
     # Debug trace output
     debugFile = os.path.join(args.outdir, "trace") #TODO fix for others ( not needed)
 
-    cpu="ATOMIC"
+    cpu="TIMING"
 
     # gem5 binary options (must come before script path)
     extra_gem5_opts = []
