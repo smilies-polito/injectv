@@ -43,6 +43,280 @@ NOP32 = 0x00000013  # addi x0, x0, 0
 NOP16 = 0x0001      # c.nop
 
 
+# -----------------------------
+# Optional: instruction flip (same operands, different semantics)
+# -----------------------------
+
+BIT_F3_LSB_32 = 12  # LSB of funct3 for 32-bit insns
+BIT_F3_MSB_32 = 14
+BIT_ARITH_32 = 30   # distinguishes add/sub, srl/sra, srli/srai, ...
+
+
+def _fmt_hex(enc: int, width_bits: int) -> str:
+    if width_bits == 32:
+        return f"0x{enc & 0xFFFFFFFF:08x}"
+    if width_bits == 16:
+        return f"0x{enc & 0xFFFF:04x}"
+    return hex(enc)
+
+
+def _funct3(enc: int) -> int:
+    return (enc >> 12) & 0x7
+
+
+def _funct7(enc: int) -> int:
+    return (enc >> 25) & 0x7F
+
+
+def _bit(enc: int, b: int) -> int:
+    return (enc >> b) & 0x1
+
+
+def _rvc_funct3(enc16: int) -> int:
+    return (enc16 >> 13) & 0x7
+
+
+def _rvc_quadrant(enc16: int) -> int:
+    return enc16 & 0x3
+
+
+def flip_variants(enc: int, size_bytes: int) -> List[Dict]:
+    """Return semantic-preserving-operand flip variants for a given instruction encoding.
+
+    Each variant keeps the instruction format and operand fields (rd/rs1/rs2/imm locations)
+    the same, and only toggles function selector bits to change semantics.
+
+    Output items include:
+      - kind: stable category name
+      - desc: short mnemonic-ish description
+      - new_enc: new integer encoding
+      - weight: ranking weight (security relevance)
+    """
+    out: List[Dict] = []
+
+    if size_bytes == 4:
+        enc32 = enc & 0xFFFFFFFF
+        op = opcode32(enc32)
+        f3 = _funct3(enc32)
+        f7 = _funct7(enc32)
+
+        # 1) Conditional branch inversion (very security relevant)
+        # beq<->bne, blt<->bge, bltu<->bgeu
+        if op == 0x63:
+            inv = {
+                0b000: 0b001,
+                0b001: 0b000,
+                0b100: 0b101,
+                0b101: 0b100,
+                0b110: 0b111,
+                0b111: 0b110,
+            }.get(f3)
+            name = {
+                0b000: "beq",
+                0b001: "bne",
+                0b100: "blt",
+                0b101: "bge",
+                0b110: "bltu",
+                0b111: "bgeu",
+            }.get(f3)
+            inv_name = {
+                0b000: "bne",
+                0b001: "beq",
+                0b100: "bge",
+                0b101: "blt",
+                0b110: "bgeu",
+                0b111: "bltu",
+            }.get(f3)
+            if inv is not None and name and inv_name:
+                new_enc = (enc32 & ~(0x7 << 12)) | (inv << 12)
+                out.append({
+                    "kind": "branch-invert",
+                    "desc": f"{name} <-> {inv_name}",
+                    "new_enc": new_enc,
+                    "weight": 10.0,
+                })
+
+        # 2) OP (R-type): add<->sub and srl<->sra are single-bit toggles (bit 30)
+        if op == 0x33:
+            if f3 == 0b000 and f7 in (0x00, 0x20):
+                base = "add" if f7 == 0x00 else "sub"
+                other = "sub" if base == "add" else "add"
+                out.append({
+                    "kind": "alu-addsub",
+                    "desc": f"{base} <-> {other}",
+                    "new_enc": enc32 ^ (1 << BIT_ARITH_32),
+                    "weight": 5.0,
+                })
+            if f3 == 0b101 and f7 in (0x00, 0x20):
+                base = "srl" if f7 == 0x00 else "sra"
+                other = "sra" if base == "srl" else "srl"
+                out.append({
+                    "kind": "alu-srlsra",
+                    "desc": f"{base} <-> {other}",
+                    "new_enc": enc32 ^ (1 << BIT_ARITH_32),
+                    "weight": 4.0,
+                })
+            if f3 in (0b010, 0b011) and f7 == 0x00:
+                base = "slt" if f3 == 0b010 else "sltu"
+                other = "sltu" if base == "slt" else "slt"
+                out.append({
+                    "kind": "alu-slt-sltu",
+                    "desc": f"{base} <-> {other}",
+                    "new_enc": enc32 ^ (1 << BIT_F3_LSB_32),
+                    "weight": 3.0,
+                })
+
+        # 3) OP-IMM (I-type): srli<->srai is a single-bit toggle (bit 30)
+        if op == 0x13:
+            if f3 == 0b101:
+                # Shift-immediate encodes SRLI/SRAI with imm[11:5] == 0x00/0x20.
+                # We guard to avoid generating illegal encodings for non-shift cases.
+                if ((enc32 >> 25) & 0x7F) in (0x00, 0x20):
+                    base = "srli" if _bit(enc32, BIT_ARITH_32) == 0 else "srai"
+                    other = "srai" if base == "srli" else "srli"
+                    out.append({
+                        "kind": "alu-srli-srai",
+                        "desc": f"{base} <-> {other}",
+                        "new_enc": enc32 ^ (1 << BIT_ARITH_32),
+                        "weight": 4.0,
+                    })
+            if f3 in (0b010, 0b011):
+                base = "slti" if f3 == 0b010 else "sltiu"
+                other = "sltiu" if base == "slti" else "slti"
+                out.append({
+                    "kind": "alu-slti-sltiu",
+                    "desc": f"{base} <-> {other}",
+                    "new_enc": enc32 ^ (1 << BIT_F3_LSB_32),
+                    "weight": 2.0,
+                })
+
+        # 4) LOAD: signed<->unsigned byte/halfword (often security relevant)
+        if op == 0x03:
+            if f3 in (0b000, 0b100):
+                base = "lb" if f3 == 0b000 else "lbu"
+                other = "lbu" if base == "lb" else "lb"
+                out.append({
+                    "kind": "load-lb-lbu",
+                    "desc": f"{base} <-> {other}",
+                    "new_enc": enc32 ^ (1 << BIT_F3_MSB_32),
+                    "weight": 3.0,
+                })
+            if f3 in (0b001, 0b101):
+                base = "lh" if f3 == 0b001 else "lhu"
+                other = "lhu" if base == "lh" else "lh"
+                out.append({
+                    "kind": "load-lh-lhu",
+                    "desc": f"{base} <-> {other}",
+                    "new_enc": enc32 ^ (1 << BIT_F3_MSB_32),
+                    "weight": 3.0,
+                })
+
+        # 5) SYSTEM/CSR: csrrs<->csrrc and csrrsi<->csrrci (very security relevant)
+        if op == 0x73:
+            if f3 in (0b010, 0b011):
+                base = "csrrs" if f3 == 0b010 else "csrrc"
+                other = "csrrc" if base == "csrrs" else "csrrs"
+                out.append({
+                    "kind": "csr-csrrs-csrrc",
+                    "desc": f"{base} <-> {other}",
+                    "new_enc": enc32 ^ (1 << BIT_F3_LSB_32),
+                    "weight": 6.0,
+                })
+            if f3 in (0b110, 0b111):
+                base = "csrrsi" if f3 == 0b110 else "csrrci"
+                other = "csrrci" if base == "csrrsi" else "csrrsi"
+                out.append({
+                    "kind": "csr-csrrsi-csrrci",
+                    "desc": f"{base} <-> {other}",
+                    "new_enc": enc32 ^ (1 << BIT_F3_LSB_32),
+                    "weight": 6.0,
+                })
+
+        return out
+
+    if size_bytes == 2:
+        enc16 = enc & 0xFFFF
+        q = _rvc_quadrant(enc16)
+        f3 = _rvc_funct3(enc16)
+
+        # RVC branch inversion: c.beqz <-> c.bnez (Q1, funct3 110/111)
+        if q == 0b01 and f3 in (0b110, 0b111):
+            base = "c.beqz" if f3 == 0b110 else "c.bnez"
+            other = "c.bnez" if base == "c.beqz" else "c.beqz"
+            out.append({
+                "kind": "cbranch-invert",
+                "desc": f"{base} <-> {other}",
+                "new_enc": enc16 ^ (1 << 13),  # LSB of funct3 in RVC is bit 13
+                "weight": 8.0,
+            })
+
+        return out
+
+    return out
+
+
+def flip_feasibility(enc: int, size_bytes: int, model: str, k: int) -> List[Dict]:
+    """Compute feasible flip variants + masks under a bitflip model/budget."""
+    if size_bytes == 4:
+        width = 32
+        fmt_bits = 32
+        enc0 = enc & 0xFFFFFFFF
+    elif size_bytes == 2:
+        width = 16
+        fmt_bits = 16
+        enc0 = enc & 0xFFFF
+    else:
+        return []
+
+    variants = flip_variants(enc0, size_bytes)
+    out: List[Dict] = []
+    for v in variants:
+        enc1 = int(v["new_enc"]) & ((1 << width) - 1)
+        mask = (enc0 ^ enc1) & ((1 << width) - 1)
+
+        run = consecutive_ones_run(mask, width)
+        win_start, win_len = cover_window(mask, width)
+        pop = int(mask.bit_count())
+
+        if mask == 0:
+            possible = True
+        elif k <= 0:
+            possible = False
+        elif model == "exact":
+            possible = (run is not None) and (run[1] <= k)
+        elif model == "window":
+            possible = win_len <= k
+        elif model == "popcount":
+            possible = pop <= k
+        else:
+            raise ValueError(f"Unknown flip model: {model}")
+
+        out.append({
+            "possible": possible,
+            "model": model,
+            "k": k,
+            "insn_size_bytes": size_bytes,
+            "kind": v.get("kind"),
+            "desc": v.get("desc"),
+            "weight": float(v.get("weight", 0.0)),
+            "original": _fmt_hex(enc0, fmt_bits),
+            "new": _fmt_hex(enc1, fmt_bits),
+            "mask": _fmt_hex(mask, fmt_bits),
+            "width_bits": width,
+            "exact_run": {
+                "start_bit": run[0] if run else None,
+                "run_len": run[1] if run else None,
+            },
+            "window": {
+                "start_bit": win_start,
+                "window_len": win_len,
+            },
+            "popcount": pop,
+        })
+
+    return out
+
+
 def consecutive_ones_run(mask: int, width: int) -> Optional[Tuple[int, int]]:
     """Return (start_bit, run_len) if mask is a single run of 1s within width.
 
@@ -170,6 +444,37 @@ def nop_flip_info(enc: int, size_bytes: int, model: str, k: int) -> Optional[Dic
         },
         "popcount": pop,
     }
+
+
+def format_nop_meta(
+    nop_meta: Dict,
+    pc: int,
+    tick_start: int,
+    multi_inj: Optional[Dict] = None,
+) -> Dict:
+    """Format/compact NOP metadata for JSON output."""
+    out = {
+        "possible": bool(nop_meta.get("possible")),
+        "model": nop_meta.get("model"),
+        "k": nop_meta.get("k"),
+        "instruction_size_bytes": nop_meta.get("insn_size_bytes"),
+        "original": nop_meta.get("original"),
+        "target": nop_meta.get("target"),
+        "xor_mask": nop_meta.get("diff_mask"),
+        "width_bits": nop_meta.get("width_bits"),
+        "exact_run": nop_meta.get("exact_run"),
+        "window": nop_meta.get("window"),
+        "popcount": nop_meta.get("popcount"),
+    }
+    if multi_inj is not None:
+        out["multi_inj"] = {
+            "tick_start": int(tick_start),
+            "base_address": f"0x{pc:x}",
+            "mem_size": int(multi_inj.get("mem_size", 0)),
+            "min_faults": int(multi_inj.get("min_faults", 0)),
+            "faults": multi_inj.get("faults", []),
+        }
+    return out
 
 
 # -----------------------------
@@ -832,6 +1137,9 @@ def rank_candidates_tick_level(
     nop_weight: float,
     nop_model: str,
     nop_max_bits: int,
+    flip_instruction: bool,
+    flip_model: str,
+    flip_max_bits: int,
     debug: bool,
 ) -> List[Candidate]:
     """
@@ -1034,6 +1342,50 @@ def rank_candidates_tick_level(
             bonus = nop_weight if metric == 0 else (nop_weight / max(1, metric))
             c.score += bonus
             c.reasons.append(f"nop-skippable(model={nop_model},k={nop_max_bits},metric={metric})")
+
+    # 5) Optional bonus: prefer candidates whose *instruction* can be flipped into a security-relevant
+    # semantic variant (e.g., branch inversion) under a bitflip model/budget.
+    if flip_instruction:
+        pc_to_ins: Dict[int, Tuple[int, int]] = {e.pc: (e.ins.enc, e.ins.size) for e in evs}
+        pc_to_flip: Dict[int, List[Dict]] = {}
+
+        def metric_for(info: Dict) -> Optional[int]:
+            if flip_model == "exact":
+                m = info.get("exact_run", {}).get("run_len")
+            elif flip_model == "window":
+                m = info.get("window", {}).get("window_len")
+            else:
+                m = info.get("popcount")
+            return int(m) if m is not None else None
+
+        for c in out:
+            tup = pc_to_ins.get(c.pc)
+            if not tup:
+                continue
+            enc, sz = tup
+            if c.pc not in pc_to_flip:
+                pc_to_flip[c.pc] = flip_feasibility(enc, sz, model=flip_model, k=flip_max_bits)
+            infos = pc_to_flip[c.pc]
+
+            best_bonus = 0.0
+            best_kind = None
+            best_metric = None
+            for info in infos:
+                if not info.get("possible"):
+                    continue
+                w = float(info.get("weight", 0.0))
+                m = metric_for(info)
+                if m is None:
+                    continue
+                bonus = w / max(1, m)
+                if bonus > best_bonus:
+                    best_bonus = bonus
+                    best_kind = str(info.get("kind"))
+                    best_metric = m
+
+            if best_bonus > 0.0:
+                c.score += best_bonus
+                c.reasons.append(f"flip(kind={best_kind},model={flip_model},k={flip_max_bits},metric={best_metric})")
     out.sort(key=lambda c: (-c.score, c.tick, c.reg))
 
     if debug:
@@ -1108,10 +1460,13 @@ def main() -> None:
     ap.add_argument("--nop-stats", action="store_true",
                     help="Print overlap stats: how many .text / executed PCs / ranked candidates are NOP-possible under (nop-model, nop-max-bits).")
 
-    ap.add_argument("--dump-nop-exec", type=Path, default=None,
-                    help="Write a fault-file with memory injections for executed PCs that are NOP-possible (single-injection only, requires nop-model=exact and a non-null exact_run).")
-    ap.add_argument("--nop-exec-max-ticks", type=int, default=1,
-                    help="Max ticks to emit per (pc) in --dump-nop-exec (default: 1).")
+    # Optional extra scoring/info: instruction semantic flips (same operands, different meaning)
+    ap.add_argument("--flip-instruction", action="store_true",
+                    help="Enable instruction semantic flip analysis (e.g., beq<->bne, add<->sub) and add security-relevant score bonuses.")
+    ap.add_argument("--flip-model", choices=["exact", "window", "popcount"], default="popcount",
+                    help="Model for flip feasibility: exact (flip exactly k consecutive bits), window (diff bits within window), popcount (diff bitcount <=k).")
+    ap.add_argument("--flip-max-bits", type=int, default=1,
+                    help="Max bits budget (k) for the chosen flip-model. Default 1 (single-bit flips).")
 
     # Dedup is DEFAULT ON
     g = ap.add_mutually_exclusive_group()
@@ -1151,8 +1506,6 @@ def main() -> None:
         raise SystemExit("--nop-weight must be >= 0")
     if args.nop_max_bits < 0:
         raise SystemExit("--nop-max-bits must be >= 0")
-    if args.nop_exec_max_ticks <= 0:
-        raise SystemExit("--nop-exec-max-ticks must be >= 1")
     if args.bb_weight < 0.0:
         raise SystemExit("--bb-weight must be >= 0")
     if args.branch_entropy_weight < 0.0:
@@ -1167,6 +1520,8 @@ def main() -> None:
         raise SystemExit("--postdom-weight must be >= 0")
     if args.dom_max_nodes <= 0:
         raise SystemExit("--dom-max-nodes must be >= 1")
+    if args.flip_max_bits < 0:
+        raise SystemExit("--flip-max-bits must be >= 0")
 
     # Compute dedup boolean
     dedup_pc_reg = (not args.no_dedup_pc_reg)
@@ -1193,37 +1548,6 @@ def main() -> None:
             # Post-dominators: dominators on the reversed graph rooted at exits.
             rev_pred = succ  # in reversed graph, predecessors are original successors
             postdom_sizes = dominator_subtree_sizes(node_list, rev_pred, exits)
-
-    # Optional: dump executed NOP-possible (single-injection exact model) as memory-fault lines.
-    if args.dump_nop_exec is not None:
-        pc_to_ticks: Dict[int, List[int]] = {}
-        for e in evs1:
-            pc_to_ticks.setdefault(e.pc, []).append(e.tick)
-
-        lines: List[str] = []
-        for pc, ticks in pc_to_ticks.items():
-            ins = text_map.get(pc)
-            if not ins:
-                continue
-            info = nop_flip_info(ins.enc, ins.size, model=args.nop_model, k=args.nop_max_bits)
-            if not info or not info.get("possible"):
-                continue
-
-            run = info.get("exact_run") if isinstance(info.get("exact_run"), dict) else None
-            start_bit = run.get("start_bit") if run else None
-            run_len = run.get("run_len") if run else None
-            if start_bit is None or run_len is None:
-                # Not representable as a single consecutive run => cannot be one memory-fault line.
-                continue
-
-            byte_addr, bit_in_byte = compute_byte_bit(pc, int(start_bit))
-            for tick in ticks[: args.nop_exec_max_ticks]:
-                # Memory fault line; include mem_size to minimize unintended neighboring modification.
-                line = f"M{args.mode},{args.first_delay},{tick},{args.delay},0x{byte_addr:x},{bit_in_byte},{int(run_len)},{ins.size}"
-                lines.append(line)
-
-        args.dump_nop_exec.write_text("\n".join(lines) + ("\n" if lines else ""), encoding="utf-8")
-        print(f"[+] dumped executed NOP-possible memory faults: {len(lines)} -> {args.dump_nop_exec}")
 
     # Optional: print NOP feasibility statistics before ranking (helps diagnose 'no overlap').
     if args.nop_stats:
@@ -1287,6 +1611,9 @@ def main() -> None:
         nop_weight=args.nop_weight,
         nop_model=args.nop_model,
         nop_max_bits=args.nop_max_bits,
+        flip_instruction=args.flip_instruction,
+        flip_model=args.flip_model,
+        flip_max_bits=args.flip_max_bits,
         debug=args.debug,
     )
 
@@ -1310,7 +1637,7 @@ def main() -> None:
         grouped = grouped[: args.topk]
 
         out_list = []
-        for g in grouped:
+        for cand_idx, g in enumerate(grouped, start=1):
             reg = g["reg"]
             tick_start = g["tick_start"]
             fault_string = f"{args.mode},{args.first_delay},{tick_start},{args.delay},{reg},{args.bit_index},{args.num_bits}"
@@ -1319,35 +1646,52 @@ def main() -> None:
             if args.nop_info:
                 ins = text_map.get(g["pc"])
                 if ins:
-                    nop_meta = nop_flip_info(ins.enc, ins.size, model=args.nop_model, k=args.nop_max_bits)
-                    if nop_meta and args.multi_inj:
-                        # Minimal set of consecutive-bit faults to realize the diff mask exactly.
-                        width = int(nop_meta.get("width_bits", ins.size * 8))
-                        mask_int = int(nop_meta["diff_mask"], 16)
-                        runs = ones_runs(mask_int, width)
-                        multi_faults = []
-                        for start_bit, run_len in runs:
-                            byte_addr, bit_in_byte = compute_byte_bit(g["pc"], start_bit)
-                            fault_line = f"M{args.mode},{args.first_delay},{tick_start},{args.delay},0x{byte_addr:x},{bit_in_byte},{run_len},{ins.size}"
-                            multi_faults.append({
-                                "tick_start": tick_start,
-                                "pc": f"0x{g['pc']:x}",
-                                "insn_bit_range": [start_bit, start_bit + run_len - 1],
-                                "mem_address": f"0x{byte_addr:x}",
-                                "mem_size": ins.size,
-                                "bit_index": bit_in_byte,
-                                "num_bits": run_len,
-                                "fault_string": fault_line,
-                            })
-                        nop_meta = {
-                            **nop_meta,
-                            "multi_inj": {
-                                "min_faults": len(runs),
-                                "faults": multi_faults,
-                            },
-                        }
+                    raw = nop_flip_info(ins.enc, ins.size, model=args.nop_model, k=args.nop_max_bits)
+                    if raw:
+                        multi = None
+                        if args.multi_inj:
+                            # Minimal set of consecutive-bit faults to realize the diff mask exactly.
+                            width = int(raw.get("width_bits", ins.size * 8))
+                            mask_int = int(raw["diff_mask"], 16)
+                            runs = ones_runs(mask_int, width)
+                            faults = []
+                            for start_bit, run_len in runs:
+                                byte_addr, bit_in_byte = compute_byte_bit(g["pc"], start_bit)
+                                end_bit = start_bit + run_len - 1
+                                faults.append({
+                                    "insn_bit_range": f"[{int(start_bit)}, {int(end_bit)}]",
+                                    "byte_offset": int(byte_addr - g["pc"]),
+                                    "bit_index": int(bit_in_byte),
+                                    "num_bits": int(run_len),
+                                })
+                            multi = {
+                                "mem_size": int(ins.size),
+                                "min_faults": int(len(runs)),
+                                "faults": faults,
+                            }
+                        nop_meta = format_nop_meta(raw, pc=g["pc"], tick_start=tick_start, multi_inj=multi)
+
+            flip_meta = None
+            if args.flip_instruction:
+                ins = text_map.get(g["pc"])
+                if ins:
+                    infos = flip_feasibility(ins.enc, ins.size, model=args.flip_model, k=args.flip_max_bits)
+                    possible = [i for i in infos if i.get("possible")]
+                    if possible:
+                        # Store a compact list of feasible transformations in JSON.
+                        flip_meta = [
+                            {
+                                "flip_kind": i.get("kind"),
+                                "description": i.get("desc"),
+                                "original": i.get("original"),
+                                "mask": i.get("mask"),
+                                "target": i.get("new"),
+                            }
+                            for i in possible
+                        ]
 
             out_list.append({
+                "candidate": cand_idx,
                 "fault": {
                     "mode": args.mode,
                     "first_delay": args.first_delay,
@@ -1359,10 +1703,11 @@ def main() -> None:
                     "fault_string": fault_string,
                 },
                 "pc": f"0x{g['pc']:x}",
-                "score": g["score"],
+                "score": round(float(g["score"]), 2),
                 "reasons": g["reasons"],
                 "other_ticks": g["other_ticks"],
                 **({"nop": nop_meta} if args.nop_info else {}),
+                **({"flip": flip_meta} if args.flip_instruction else {}),
             })
 
         if args.debug:
@@ -1375,41 +1720,57 @@ def main() -> None:
         # No pc-reg dedup: keep tick-level, topk directly
         tick_level = tick_level[: args.topk]
         out_list = []
-        for c in tick_level:
+        for cand_idx, c in enumerate(tick_level, start=1):
             fault_string = f"{args.mode},{args.first_delay},{c.tick},{args.delay},{c.reg},{args.bit_index},{args.num_bits}"
 
             nop_meta = None
             if args.nop_info:
                 ins = text_map.get(c.pc)
                 if ins:
-                    nop_meta = nop_flip_info(ins.enc, ins.size, model=args.nop_model, k=args.nop_max_bits)
-                    if nop_meta and args.multi_inj:
-                        width = int(nop_meta.get("width_bits", ins.size * 8))
-                        mask_int = int(nop_meta["diff_mask"], 16)
-                        runs = ones_runs(mask_int, width)
-                        multi_faults = []
-                        for start_bit, run_len in runs:
-                            byte_addr, bit_in_byte = compute_byte_bit(c.pc, start_bit)
-                            fault_line = f"M{args.mode},{args.first_delay},{c.tick},{args.delay},0x{byte_addr:x},{bit_in_byte},{run_len},{ins.size}"
-                            multi_faults.append({
-                                "tick_start": c.tick,
-                                "pc": f"0x{c.pc:x}",
-                                "insn_bit_range": [start_bit, start_bit + run_len - 1],
-                                "mem_address": f"0x{byte_addr:x}",
-                                "mem_size": ins.size,
-                                "bit_index": bit_in_byte,
-                                "num_bits": run_len,
-                                "fault_string": fault_line,
-                            })
-                        nop_meta = {
-                            **nop_meta,
-                            "multi_inj": {
-                                "min_faults": len(runs),
-                                "faults": multi_faults,
-                            },
-                        }
+                    raw = nop_flip_info(ins.enc, ins.size, model=args.nop_model, k=args.nop_max_bits)
+                    if raw:
+                        multi = None
+                        if args.multi_inj:
+                            width = int(raw.get("width_bits", ins.size * 8))
+                            mask_int = int(raw["diff_mask"], 16)
+                            runs = ones_runs(mask_int, width)
+                            faults = []
+                            for start_bit, run_len in runs:
+                                byte_addr, bit_in_byte = compute_byte_bit(c.pc, start_bit)
+                                end_bit = start_bit + run_len - 1
+                                faults.append({
+                                    "insn_bit_range": f"[{int(start_bit)}, {int(end_bit)}]",
+                                    "byte_offset": int(byte_addr - c.pc),
+                                    "bit_index": int(bit_in_byte),
+                                    "num_bits": int(run_len),
+                                })
+                            multi = {
+                                "mem_size": int(ins.size),
+                                "min_faults": int(len(runs)),
+                                "faults": faults,
+                            }
+                        nop_meta = format_nop_meta(raw, pc=c.pc, tick_start=c.tick, multi_inj=multi)
+
+            flip_meta = None
+            if args.flip_instruction:
+                ins = text_map.get(c.pc)
+                if ins:
+                    infos = flip_feasibility(ins.enc, ins.size, model=args.flip_model, k=args.flip_max_bits)
+                    possible = [i for i in infos if i.get("possible")]
+                    if possible:
+                        flip_meta = [
+                            {
+                                "flip_kind": i.get("kind"),
+                                "description": i.get("desc"),
+                                "original": i.get("original"),
+                                "mask": i.get("mask"),
+                                "target": i.get("new"),
+                            }
+                            for i in possible
+                        ]
 
             out_list.append({
+                "candidate": cand_idx,
                 "fault": {
                     "mode": args.mode,
                     "first_delay": args.first_delay,
@@ -1421,10 +1782,11 @@ def main() -> None:
                     "fault_string": fault_string,
                 },
                 "pc": f"0x{c.pc:x}",
-                "score": c.score,
+                "score": round(float(c.score), 2),
                 "reasons": c.reasons,
                 "other_ticks": [],
                 **({"nop": nop_meta} if args.nop_info else {}),
+                **({"flip": flip_meta} if args.flip_instruction else {}),
             })
 
         if args.debug:

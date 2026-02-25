@@ -239,12 +239,39 @@ Di seguito, per ogni metodo, indico:
 
 Nota: è un *piano*, perché il runner tipicamente esegue un fault per simulazione.
 
-### L) `--dump-nop-exec`
+Formato output (compatto):
 
-- **Input**: eventi eseguiti + test NOP-possible.
-- **Idea**: esportare direttamente un fault-file con NOP-possible già “eseguite” nella trace.
+- `nop.multi_inj.tick_start`, `base_address`, `mem_size`, `min_faults`
+- `nop.multi_inj.faults[]` contiene voci con:
+  - `insn_bit_range` come stringa `"[a, b]"`
+  - `byte_offset` (offset in byte rispetto a `base_address`)
+  - `bit_index`, `num_bits`
+
+Quindi l’indirizzo effettivo della sotto-iniezione è:
+
+`mem_address = base_address + byte_offset`
+
+
+---
+
+## Metodi “flip istruzione” (opzionali, security-relevant)
+
+### L) Instruction semantic flips (`--flip-instruction`)
+
+- **Input**: encoding istruzione (16/32) dal `.text` + modello + budget `k`
+- **Idea**: alcune modifiche mantengono lo stesso formato/operandi ma cambiano la semantica (es. `beq↔bne`, `add↔sub`), e possono essere ottenute con pochissimi bit flip.
 - **Implementazione**:
-  - per ogni PC eseguito, se NOP-possible e rappresentabile come singola run (`exact_run`), emette una memoria-fault `M...`.
+  - genera varianti “same operands” (toccando solo `funct3` o bit 30) per classi note:
+    - branch inversion: `beq↔bne`, `blt↔bge`, `bltu↔bgeu` (tipicamente 1 bit)
+    - ALU: `add↔sub`, `srl↔sra`, `srli↔srai`, `slt↔sltu`
+    - LOAD: `lb↔lbu`, `lh↔lhu`
+    - CSR: `csrrs↔csrrc`, `csrrsi↔csrrci`
+    - RVC: `c.beqz↔c.bnez`
+  - calcola `mask = original XOR target` e valuta fattibilità con `--flip-model` e `--flip-max-bits`.
+  - se esiste almeno una trasformazione fattibile, aggiunge un bonus (pesato per “security relevance”) e una reason:
+    - `flip(kind=...,model=...,k=...,metric=...)`
+- **Output**:
+  - campo JSON `flip`: lista di trasformazioni possibili con `flip_kind`, `description` (es. `beq <-> bne`), `original`, `mask`, `target`.
 
 ---
 

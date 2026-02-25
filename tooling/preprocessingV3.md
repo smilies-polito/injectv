@@ -82,12 +82,14 @@ python3 tooling/registerFaultFinderV3.py \
 
 The output file (default `ranked_injection_points.json`) is a JSON array. Each entry represents a candidate:
 
+- `candidate`: 1-based candidate index (for readability)
 - `pc`: instruction address (hex string)
-- `score`: aggregated score
+- `score`: aggregated score (rounded to 2 decimals)
 - `reasons`: list of reasons that contributed to the score
 - `fault`: register fault parameters, including a ready-to-use `fault_string`
 - `other_ticks`: alternative ticks for the same `(pc, reg)` group (when dedup is enabled)
 - `nop`: optional NOP-skippability metadata (only with `--nop-info`)
+- `flip`: optional list of instruction semantic transformations (only with `--flip-instruction`)
 
 ### Fault string format (register, 7 fields)
 
@@ -207,28 +209,25 @@ under the chosen `(nop-model, k)`.
 
 ## Multi-injection planning (`--multi-inj`)
 
-If `--multi-inj` is enabled, V3 will split `diff_mask` into the minimal number of 1-bit runs and generate a **plan** as memory-fault lines under `nop.multi_inj`.
+If `--multi-inj` is enabled, V3 will split the NOP `xor_mask` into the minimal number of 1-bit runs and generate a compact **plan** under `nop.multi_inj`.
 
 Notes:
 
 - This is a *planning/export* feature.
 - The current runner typically executes **one fault per simulation**; applying multiple faults at the same tick would require runner/injector support.
 
----
+Current `nop.multi_inj` format is intentionally compact:
 
-## Dump executed NOP-possible instruction-skip faults (`--dump-nop-exec`)
+- `tick_start`, `base_address`, `mem_size`, `min_faults` appear once
+- each element in `faults[]` contains:
+  - `insn_bit_range`: string like `"[a, b]"`
+  - `byte_offset`: offset from `base_address`
+  - `bit_index`, `num_bits`
 
-Writes a fault-file with memory fault lines for executed PCs that are NOP-possible (single-injection cases only).
+To reconstruct a concrete memory address for a sub-fault:
 
-```bash
-python3 tooling/registerFaultFinderV3.py \
-  --elf image/verifypin_0 \
-  --trace test_run/m5out_golden_success/instance_0/trace \
-  --nop-model exact --nop-max-bits 6 \
-  --dump-nop-exec nop_exec_faults.txt \
-  --nop-exec-max-ticks 1 \
-  --out ranked_v3.json
-```
+`mem_address = base_address + byte_offset`
+
 
 ---
 
@@ -243,14 +242,15 @@ jq -r '.[].fault.fault_string' ranked_v3.json > fault_register_v3.txt
 Memory multi-injection faults:
 
 ```bash
-jq -r '.[].nop.multi_inj.faults[].fault_string' ranked_v3.json > fault_memory_multi_v3.txt
+# Compact plan extraction (one line per sub-fault):
+jq -r '.[] | select(.nop.multi_inj!=null) | .nop.multi_inj as $m | $m.faults[] | "tick=\($m.tick_start) base=\($m.base_address) +\(.byte_offset) bit=\(.bit_index) n=\(.num_bits) range=\(.insn_bit_range)"' ranked_v3.json
 ```
 
 ---
 
 ## Full-feature example (all capabilities enabled)
 
-This command enables (where applicable): two-trace divergence, branch entropy, BB hotness, branch last-def targeting, dominator/post-dominator bonuses, NOP metadata + NOP scoring, multi-injection planning, NOP overlap stats, and dumping executed NOP-possible memory faults.
+This command enables (where applicable): two-trace divergence, branch entropy, BB hotness, branch last-def targeting, dominator/post-dominator bonuses, NOP metadata + NOP scoring, multi-injection planning, NOP overlap stats, and instruction semantic flips.
 
 ```bash
 python3 tooling/registerFaultFinderV3.py \
@@ -277,8 +277,9 @@ python3 tooling/registerFaultFinderV3.py \
   --nop-weight 2.0 \
   --multi-inj \
   --nop-stats \
-  --dump-nop-exec nop_exec_faults_v3.txt \
-  --nop-exec-max-ticks 1 \
+  --flip-instruction \
+  --flip-model popcount \
+  --flip-max-bits 1 \
   --dedup-pc-reg \
   --other-ticks 2 \
   --mode 1 \
@@ -322,8 +323,9 @@ python3 tooling/registerFaultFinderV3.py \
 - `--multi-inj`: add `nop.multi_inj` planning (implies `--nop-info`).
 - `--nop-stats`: print NOP overlap diagnostics.
 
-- `--dump-nop-exec PATH`: write a fault-file with executed NOP-possible memory faults (single-run exact cases).
-- `--nop-exec-max-ticks N`: limit the number of ticks emitted per PC in `--dump-nop-exec`.
+- `--flip-instruction`: include `flip` transformations and add a security-relevant score bonus when feasible.
+- `--flip-model {exact,window,popcount}`: model for flip feasibility.
+- `--flip-max-bits K`: bit budget for instruction flips.
 
 - `--dedup-pc-reg`: group by `(pc, reg)` (default behavior) and keep the best tick.
 - `--no-dedup-pc-reg`: disable grouping; keep tick-level candidates.

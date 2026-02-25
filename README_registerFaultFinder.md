@@ -2,7 +2,7 @@
 
 This document describes the script:
 
-    tooling/registerFaultFinderV2.py
+    tooling/registerFaultFinderV3.py
 
 ## Purpose
 
@@ -24,6 +24,8 @@ It supports:
 2.  Optional **instruction skip / NOP-skippable** analysis
 3.  Optional (`--multi-inj`) decomposition of a `diff_mask` into
     multiple memory injections
+4.  Optional instruction **semantic flips** (`--flip-instruction`) like
+    `beq <-> bne` or `add <-> sub` (security-relevant)
 
 The final output is a **JSON file** containing scores, reasons, and
 ready-to-use fault strings.
@@ -92,13 +94,13 @@ Typical case:
 ## Single trace
 
 ``` bash
-python3 tooling/registerFaultFinderV2.py   --elf binary.elf   --trace trace.txt   --out ranked.json
+python3 tooling/registerFaultFinderV3.py   --elf binary.elf   --trace trace.txt   --out ranked.json
 ```
 
 ## Two-trace mode
 
 ``` bash
-python3 tooling/registerFaultFinderV2.py   --elf binary.elf   --trace success.txt   --trace2 failure.txt   --div-window 512   --out ranked.json
+python3 tooling/registerFaultFinderV3.py   --elf binary.elf   --trace success.txt   --trace2 failure.txt   --div-window 512   --out ranked.json
 ```
 
 ------------------------------------------------------------------------
@@ -111,11 +113,13 @@ Each entry represents a candidate:
 
 Main fields:
 
+-   `candidate` --- 1-based index
 -   `pc` --- instruction PC (hex)
--   `score` --- aggregated score
+-   `score` --- aggregated score (rounded to 2 decimals)
 -   `reasons` --- scoring explanations
 -   `fault` --- injection parameters
 -   `fault.fault_string` --- ready-to-use fault-file string
+-   `flip` --- optional list of semantic instruction transformations (only with `--flip-instruction`)
 
 ------------------------------------------------------------------------
 
@@ -195,7 +199,7 @@ Additional fields:
 
 -   `original`
 -   `target` (NOP encoding)
--   `diff_mask = original XOR target`
+-   `xor_mask = original XOR target`
 
 Metrics:
 
@@ -219,6 +223,27 @@ Add score weight:
 
 ``` bash
 --nop-weight 2.0
+
+------------------------------------------------------------------------
+
+# Instruction semantic flips (optional)
+
+Enable:
+
+``` bash
+--flip-instruction
+```
+
+Controls:
+
+``` bash
+--flip-model {exact,window,popcount}
+--flip-max-bits K
+```
+
+Output field:
+
+- `flip[]`: list of transformations with `flip_kind`, `description` (e.g., `beq <-> bne`), `original`, `mask`, `target`.
 
 ------------------------------------------------------------------------
 
@@ -266,16 +291,14 @@ Decomposes `diff_mask` into consecutive runs of 1s.
 
 JSON fields:
 
--   `nop.multi_inj.min_faults`
--   `nop.multi_inj.faults[]`
-
-Each entry contains a memory `fault_string`.
+-   `nop.multi_inj.tick_start`, `base_address`, `mem_size`, `min_faults`
+-   `nop.multi_inj.faults[]` entries containing `insn_bit_range` (string like `"[a, b]"`), `byte_offset`, `bit_index`, `num_bits`.
 
 Implementation details:
 
-- `multi_inj` is computed by splitting `diff_mask` into runs of 1s.
-- Each run becomes one **memory fault** line targeting `mem_address = pc + (start_bit // 8)` and `bit_index = start_bit % 8`.
-- The generated `fault_string` includes an explicit `mem_size` as the 8th field (2 or 4), to reduce unintended effects on neighboring instructions.
+- `multi_inj` is computed by splitting the NOP `xor_mask` into runs of 1s.
+- Each run becomes one planned memory sub-fault described by `byte_offset`, `bit_index`, `num_bits`.
+- Reconstruct concrete address per sub-fault via: `mem_address = base_address + byte_offset`.
 
 Note:
 
@@ -296,31 +319,7 @@ runner/injector is extended to support multiple simultaneous faults.
 ## Enable NOP scoring
 
 ``` bash
-python3 tooling/registerFaultFinderV2.py   --elf a.elf --trace t.txt   --nop-info   --nop-model window --nop-max-bits 8   --nop-weight 2.0   --out ranked.json
-
-## Dump executed NOP-possible instruction-skip faults (`--dump-nop-exec`)
-
-If you want a fault-file containing only memory injections for PCs that:
-
-- are executed in the trace, and
-- are NOP-possible under the selected model,
-
-use:
-
-``` bash
-python3 tooling/registerFaultFinderV2.py \
-    --elf image/verifypin_0 \
-    --trace test_run/m5out_golden_success/instance_0/trace \
-    --nop-model exact --nop-max-bits 6 \
-    --dump-nop-exec nop_exec_faults.txt \
-    --nop-exec-max-ticks 1 \
-    --out ranked.json
-```
-
-Notes:
-
-- This export currently supports **single-injection** cases only (i.e., `exact_run` exists).
-- Output lines are memory faults (`M...`) with `mem_size` as 8th field.
+python3 tooling/registerFaultFinderV3.py   --elf a.elf --trace t.txt   --nop-info   --nop-model window --nop-max-bits 8   --nop-weight 2.0   --out ranked.json
 ```
 
 ## Extract register fault file
@@ -332,7 +331,7 @@ jq -r '.[].fault.fault_string' ranked.json > fault_register.txt
 ## Extract memory multi-injection faults
 
 ``` bash
-jq -r '.[].nop.multi_inj.faults[].fault_string' ranked.json > fault_memory_multi.txt
+jq -r '.[] | select(.nop.multi_inj!=null) | .nop.multi_inj as $m | $m.faults[] | "tick=\($m.tick_start) base=\($m.base_address) +\(.byte_offset) bit=\(.bit_index) n=\(.num_bits) range=\(.insn_bit_range)"' ranked.json
 ```
 
 ------------------------------------------------------------------------
