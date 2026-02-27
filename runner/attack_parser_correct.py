@@ -152,6 +152,12 @@ def classify_countermeasure_outcome(countermeasure_line):
     if cm_value == 0 and not authenticated_is_true and ptc in (0, 1):
         return "NO_EFFECT", f"OTHER case to investigate (cm={cm_value}, auth={hex(authenticated_raw)}, ptc={ptc})"
 
+    # VerifyPIN variants with stronger software countermeasures (e.g. v7)
+    # can legitimately end a baseline/no-fault run in this state when
+    # authentication fails and countermeasure is raised.
+    if cm_value == 1 and not authenticated_is_true and ptc == 2:
+        return "NO_EFFECT", f"GOLDEN/blocked authentication (cm={cm_value}, auth={hex(authenticated_raw)}, ptc={ptc})"
+
     # Fallback for any unhandled combo
     return "UNKNOWN", f"Unexpected values (cm={cm_value}, auth={hex(authenticated_raw)}, ptc={ptc})"
 
