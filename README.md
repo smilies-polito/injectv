@@ -2,6 +2,41 @@
 
 Fault injection on RISC-V architectures using GEM V microarchitectural simulator
 
+## Current trace and preprocessing workflow
+
+Generate a golden trace with MMU translation logs:
+
+```bash
+python3 ./runner/campaign_manager.py golden \
+	--checkpoint-dir test_run/boot_checkpoint_v0 \
+	--opensbi ./image/fw_jump.elf \
+	--disk ./image/riscv_disk_pin_0 \
+	--kernel ./image/vmlinux \
+	--gem5 ./gem5/build/RISCV/gem5.opt \
+	--outdir test_run/m5out_golden_v0 \
+	--gem5-debug-flags "TLBVerbose,MMU" \
+	--gem5-debug-file trace
+```
+
+Then run ranked preprocessing:
+
+```bash
+python3 tooling/registerFaultFinderV3.py \
+	--elf image/vmlinux \
+	--trace test_run/m5out_golden_v0/instance_0/trace \
+	--out ranked_CIP_v0.json \
+	--gen-faults \
+	--faults-out fault_file \
+	--tick-advance 100000
+```
+
+Notes:
+
+- Preprocessing accepts traces with or without translation lines.
+- When translation lines are present in `--trace`, `physical_address` is auto-extracted.
+- Generated fault files are grouped by candidate using `#<candidate_id>`.
+- NOP-derived memory faults are emitted only for exact single-run cases.
+
 ## Campaing manager usage examples : 
 
 ### Running the first boot : 

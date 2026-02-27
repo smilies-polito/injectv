@@ -572,6 +572,116 @@ def parse_translation_log(log_path: Path) -> Dict[int, Dict[str, List]]:
     return out
 
 
+def build_fault_file_lines(
+    out_list: List[Dict],
+    tick_advance: int,
+) -> List[str]:
+    """Build grouped fault strings from ranked preprocessing output.
+
+    Format:
+            #<candidate_number>
+      <fault_string_1>
+      <fault_string_2>
+      ...
+    """
+    lines: List[str] = []
+    lines.append("# Auto-generated fault strings from registerFaultFinderV3")
+    lines.append(f"# Tick anticipation applied: -{tick_advance} ticks (clamped at 0)")
+    lines.append("# Reason: inject earlier than the observed execution tick to increase pre-fetch/pipeline effect probability")
+    lines.append("# Format per block: #<candidate_number> then one fault string per line")
+    lines.append("# Memory faults are generated only when physical_address is available and a valid XOR mask is known")
+    lines.append("")
+
+    for entry in out_list:
+        cand_id = entry.get("candidate", "?")
+        lines.append(f"#{cand_id}")
+
+        fault = entry.get("fault", {})
+        mode = int(fault.get("mode", 1))
+        first_delay = int(fault.get("first_delay", 0))
+        tick_start = int(fault.get("tick_start", 0))
+        delay = int(fault.get("delay", 0))
+        reg_target = str(fault.get("reg_target", ""))
+        bit_index = int(fault.get("bit_index", 0))
+        num_bits = int(fault.get("num_bits", 1))
+
+        tick_adj = max(0, tick_start - tick_advance)
+
+        # Base register-fault string.
+        lines.append(
+            f"{mode},{first_delay},{tick_adj},{delay},{reg_target},{bit_index},{num_bits}"
+        )
+
+        # Memory fault strings (when craftable):
+        # require a physical base address + a known XOR mask.
+        pa_str = entry.get("physical_address")
+        if pa_str:
+            base_addr = int(str(pa_str), 16)
+
+            # 1) From NOP metadata mask:
+            #    generate memory faults ONLY when exact single-run injection is available.
+            #    Multi-run decomposition is kept informative in candidate JSON, but not emitted here.
+            nop = entry.get("nop") or {}
+            nop_mask = nop.get("xor_mask")
+            nop_size = int(nop.get("instruction_size_bytes", 0) or 0)
+            exact_run = nop.get("exact_run") or {}
+            er_start = exact_run.get("start_bit")
+            er_len = exact_run.get("run_len")
+            if (
+                nop_mask
+                and nop_size > 0
+                and nop.get("model") == "exact"
+                and bool(nop.get("possible"))
+                and er_start is not None
+                and er_len is not None
+                and int(er_len) > 0
+            ):
+                start_bit = int(er_start)
+                run_len = int(er_len)
+                byte_off = start_bit // 8
+                bit_in_byte = start_bit % 8
+                maddr = base_addr + byte_off
+                lines.append(
+                    f"# candidate {cand_id}: memory fault from NOP exact_run mask={nop_mask}"
+                )
+                lines.append(
+                    f"M{mode},{first_delay},{tick_adj},{delay},0x{maddr:x},{bit_in_byte},{run_len},{nop_size}"
+                )
+
+            # 2) From semantic flip masks (if present)
+            flip_list = entry.get("flip") or []
+            for flip in flip_list:
+                mask_hex = flip.get("mask")
+                if not mask_hex:
+                    continue
+                mask_val = int(str(mask_hex), 16)
+                if mask_val == 0:
+                    continue
+
+                # Infer instruction width from mask string length.
+                h = str(mask_hex).lower().replace("0x", "")
+                width_bits = 16 if len(h) <= 4 else 32
+                mem_size = 2 if width_bits == 16 else 4
+                runs = ones_runs(mask_val, width_bits)
+                if not runs:
+                    continue
+
+                lines.append(
+                    f"# candidate {cand_id}: memory faults from flip {flip.get('flip_kind','unknown')} mask={mask_hex}"
+                )
+                for start_bit, run_len in runs:
+                    byte_off = start_bit // 8
+                    bit_in_byte = start_bit % 8
+                    maddr = base_addr + byte_off
+                    lines.append(
+                        f"M{mode},{first_delay},{tick_adj},{delay},0x{maddr:x},{bit_in_byte},{run_len},{mem_size}"
+                    )
+
+        lines.append("")
+
+    return lines
+
+
 def resolve_pa_for_pc_tick(
     pc: int,
     tick: int,
@@ -1525,6 +1635,12 @@ def main() -> None:
                     help="Optional translation log path override. If omitted, translation is auto-detected from --trace when translate(...) lines are present.")
 
     ap.add_argument("--out", type=Path, default=Path("ranked_injection_points.json"), help="Output JSON file")
+    ap.add_argument("--gen-faults", action="store_true",
+                    help="Generate a grouped fault file from ranked candidates.")
+    ap.add_argument("--faults-out", type=Path, default=None,
+                    help="Output path for generated fault file (default: <out>.faults)")
+    ap.add_argument("--tick-advance", type=int, default=100000,
+                    help="Ticks to subtract from each candidate tick_start in generated faults (default: 100000)")
     ap.add_argument("--topk", type=int, default=500, help="Keep only top-k candidates in output")
     ap.add_argument("--lookahead", type=int, default=64, help="Lookahead window for write-before-use")
     ap.add_argument("--div-window", type=int, default=512, help="How many executed instructions before divergence get 'near-divergence' bonus")
@@ -1603,6 +1719,8 @@ def main() -> None:
         raise SystemExit("--div-window must be >= 1")
     if args.topk <= 0:
         raise SystemExit("--topk must be >= 1")
+    if args.tick_advance < 0:
+        raise SystemExit("--tick-advance must be >= 0")
     if args.num_bits <= 0:
         raise SystemExit("--num-bits must be >= 1")
     if args.bit_index < 0:
@@ -1926,6 +2044,14 @@ def main() -> None:
             print(f"[debug] Output tick-level candidates after topk={args.topk}: {len(out_list)}")
 
     args.out.write_text(json.dumps(out_list, indent=2), encoding="utf-8")
+
+    if args.gen_faults:
+        faults_out = args.faults_out
+        if faults_out is None:
+            faults_out = args.out.with_suffix(args.out.suffix + ".faults")
+        fault_lines = build_fault_file_lines(out_list, tick_advance=args.tick_advance)
+        faults_out.write_text("\n".join(fault_lines), encoding="utf-8")
+        print(f"[+] fault file generated: {faults_out} (tick advance={args.tick_advance})")
 
     print(f"[+] .text instructions parsed: {len(text_map)}")
     print(f"[+] trace1 events parsed: {len(trace1)} ; decoded in .text: {len(evs1)}")
