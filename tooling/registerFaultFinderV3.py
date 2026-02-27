@@ -25,6 +25,7 @@ Dependencies:
 """
 
 import argparse
+import bisect
 import json
 import re
 import math
@@ -516,21 +517,125 @@ class Candidate:
 # Trace parsing
 # -----------------------------
 
+# Legacy broad matcher (used only as fallback).
 TRACE_RE = re.compile(r"^\s*(\d+):?.*?(0x[0-9a-fA-F]+)")
+
+# Preferred exec-line matcher (robust on mixed logs with MMU translation lines).
+# Example matched lines:
+#   2600844247000: board.processor.cores.core: T0 : 0xa13da    : beq ...
+#   2600844339000: board.processor.cores.core: T0 : 0xa13ba. 0 : amoswap_w[l] ...
+# It captures only the architectural PC (before optional micro-op suffix).
+EXEC_TRACE_RE = re.compile(
+    r"^\s*(\d+):[^\n]*\bT\d+\s*:\s*(0x[0-9a-fA-F]+)(?:\.\s*\d+)?\s*:"
+)
+
+# Translation log line (TLBVerbose/MMU), e.g.:
+# 6280129:2605146709000: ... translate(vaddr=0x107fc, vpn=0x10, asid=0x1c): 0x1015077fc
+TRANSLATE_RE = re.compile(
+    r"^\s*(?:(\d+):)?(?:(\d+):)?[^\n]*translate\(vaddr=(0x[0-9a-fA-F]+),[^\n]*asid=(0x[0-9a-fA-F]+)\):\s*(0x[0-9a-fA-F]+)"
+)
+
+
+def parse_translation_log(log_path: Path) -> Dict[int, Dict[str, List]]:
+    """Build VA->[(tick, pa, asid)] index from gem5 translation logs.
+
+    Return shape:
+      {
+        va_int: {
+          "ticks": [t0, t1, ...],
+          "samples": [(tick, pa_int, asid_int), ...]
+        },
+        ...
+      }
+    """
+    by_va: Dict[int, List[Tuple[int, int, int]]] = {}
+
+    with log_path.open("r", encoding="utf-8", errors="ignore") as f:
+        for line in f:
+            m = TRANSLATE_RE.search(line)
+            if not m:
+                continue
+
+            # In many logs fields are: <seq>:<tick>: ...
+            # Fallback to first group if only one prefix exists.
+            tick = int(m.group(2) or m.group(1) or 0)
+            va = int(m.group(3), 16)
+            asid = int(m.group(4), 16)
+            pa = int(m.group(5), 16)
+            by_va.setdefault(va, []).append((tick, pa, asid))
+
+    out: Dict[int, Dict[str, List]] = {}
+    for va, samples in by_va.items():
+        samples.sort(key=lambda x: x[0])
+        ticks = [s[0] for s in samples]
+        out[va] = {"ticks": ticks, "samples": samples}
+    return out
+
+
+def resolve_pa_for_pc_tick(
+    pc: int,
+    tick: int,
+    tr_index: Optional[Dict[int, Dict[str, List]]],
+) -> Optional[int]:
+    """Resolve PA for a candidate (pc, tick) using nearest translation in time."""
+    if not tr_index:
+        return None
+
+    bucket = tr_index.get(pc)
+    if not bucket:
+        return None
+
+    ticks = bucket["ticks"]
+    samples = bucket["samples"]
+    if not ticks:
+        return None
+
+    i = bisect.bisect_left(ticks, tick)
+    cand_idx: List[int] = []
+    if i < len(ticks):
+        cand_idx.append(i)
+    if i - 1 >= 0:
+        cand_idx.append(i - 1)
+
+    if not cand_idx:
+        return None
+
+    best_i = min(cand_idx, key=lambda j: abs(samples[j][0] - tick))
+    return int(samples[best_i][1])
 
 
 def parse_exec_trace(trace_path: Path) -> List[Tuple[int, int]]:
-    """Return [(tick, pc), ...] from a gem5 exec-like trace."""
-    out: List[Tuple[int, int]] = []
+    """Return [(tick, pc), ...] from gem5 traces.
+
+    Supports both:
+      - plain exec traces (only instruction lines)
+      - mixed debug logs containing MMU translate/lookup lines
+
+    Strategy:
+      1) Prefer strict exec-line parsing (`EXEC_TRACE_RE`) to avoid picking
+         addresses from non-exec lines (e.g., translate(vaddr=...)).
+      2) If no exec lines are found, fall back to legacy broad parsing (`TRACE_RE`).
+    """
+    exec_out: List[Tuple[int, int]] = []
+    fallback_out: List[Tuple[int, int]] = []
+
     with trace_path.open("r", errors="ignore") as f:
         for line in f:
-            m = TRACE_RE.search(line)
-            if not m:
+            m_exec = EXEC_TRACE_RE.search(line)
+            if m_exec:
+                tick = int(m_exec.group(1))
+                pc = int(m_exec.group(2), 16)
+                exec_out.append((tick, pc))
                 continue
-            tick = int(m.group(1))
-            pc = int(m.group(2), 16)
-            out.append((tick, pc))
-    return out
+
+            # Collect fallback only if strict match does not apply.
+            m = TRACE_RE.search(line)
+            if m:
+                tick = int(m.group(1))
+                pc = int(m.group(2), 16)
+                fallback_out.append((tick, pc))
+
+    return exec_out if exec_out else fallback_out
 
 
 # -----------------------------
@@ -1416,6 +1521,8 @@ def main() -> None:
     ap.add_argument("--elf", required=True, type=Path, help="Path to RISC-V ELF")
     ap.add_argument("--trace", required=True, type=Path, help="Trace file (tick + PC per executed instruction)")
     ap.add_argument("--trace2", type=Path, default=None, help="Optional second trace for divergence bonus")
+    ap.add_argument("--translate", type=Path, default=None,
+                    help="Optional translation log path override. If omitted, translation is auto-detected from --trace when translate(...) lines are present.")
 
     ap.add_argument("--out", type=Path, default=Path("ranked_injection_points.json"), help="Output JSON file")
     ap.add_argument("--topk", type=int, default=500, help="Keep only top-k candidates in output")
@@ -1530,6 +1637,18 @@ def main() -> None:
 
     trace1 = parse_exec_trace(args.trace)
     evs1 = build_exec_events(trace1, text_map)
+
+    # Translation handling:
+    # - If --translate is given, use it.
+    # - Otherwise, auto-parse translations from --trace (mixed trace+MMU logs).
+    tr_source = args.translate if args.translate is not None else args.trace
+    tr_index = parse_translation_log(tr_source)
+    has_translation = len(tr_index) > 0
+    if args.debug:
+        if has_translation:
+            print(f"[debug] translation entries loaded: {len(tr_index)} distinct virtual addresses from {tr_source}")
+        else:
+            print(f"[debug] no translation entries detected in {tr_source}; physical_address will not be emitted")
 
     # Dynamic metrics derived from trace only (generic): branch entropy and basic-block hotness.
     br_entropy = branch_entropy_map(trace1, text_map, min_samples=args.branch_entropy_min_samples)
@@ -1690,7 +1809,9 @@ def main() -> None:
                             for i in possible
                         ]
 
-            out_list.append({
+            pa = resolve_pa_for_pc_tick(g["pc"], tick_start, tr_index) if has_translation else None
+
+            out_obj = {
                 "candidate": cand_idx,
                 "fault": {
                     "mode": args.mode,
@@ -1703,12 +1824,17 @@ def main() -> None:
                     "fault_string": fault_string,
                 },
                 "pc": f"0x{g['pc']:x}",
-                "score": round(float(g["score"]), 2),
-                "reasons": g["reasons"],
-                "other_ticks": g["other_ticks"],
-                **({"nop": nop_meta} if args.nop_info else {}),
-                **({"flip": flip_meta} if args.flip_instruction else {}),
-            })
+            }
+            if has_translation:
+                out_obj["physical_address"] = (f"0x{pa:x}" if pa is not None else None)
+            out_obj["score"] = round(float(g["score"]), 2)
+            out_obj["reasons"] = g["reasons"]
+            out_obj["other_ticks"] = g["other_ticks"]
+            if args.nop_info:
+                out_obj["nop"] = nop_meta
+            if args.flip_instruction:
+                out_obj["flip"] = flip_meta
+            out_list.append(out_obj)
 
         if args.debug:
             # how many unique (pc,reg) before topk
@@ -1769,7 +1895,9 @@ def main() -> None:
                             for i in possible
                         ]
 
-            out_list.append({
+            pa = resolve_pa_for_pc_tick(c.pc, c.tick, tr_index) if has_translation else None
+
+            out_obj = {
                 "candidate": cand_idx,
                 "fault": {
                     "mode": args.mode,
@@ -1782,12 +1910,17 @@ def main() -> None:
                     "fault_string": fault_string,
                 },
                 "pc": f"0x{c.pc:x}",
-                "score": round(float(c.score), 2),
-                "reasons": c.reasons,
-                "other_ticks": [],
-                **({"nop": nop_meta} if args.nop_info else {}),
-                **({"flip": flip_meta} if args.flip_instruction else {}),
-            })
+            }
+            if has_translation:
+                out_obj["physical_address"] = (f"0x{pa:x}" if pa is not None else None)
+            out_obj["score"] = round(float(c.score), 2)
+            out_obj["reasons"] = c.reasons
+            out_obj["other_ticks"] = []
+            if args.nop_info:
+                out_obj["nop"] = nop_meta
+            if args.flip_instruction:
+                out_obj["flip"] = flip_meta
+            out_list.append(out_obj)
 
         if args.debug:
             print(f"[debug] Output tick-level candidates after topk={args.topk}: {len(out_list)}")

@@ -444,7 +444,7 @@ def parse_unified_fault_file(fault_file_path):
             }
             
             if is_memory:
-                # Memory fault: parts[4] is memory address (supports hex with 0x notation)
+                # Memory fault: parts[4] is physical memory address
                 try:
                     fault['mem_address'] = int(parts[4], 0)  # 0 base auto-detects hex/dec
                 except ValueError as ve:

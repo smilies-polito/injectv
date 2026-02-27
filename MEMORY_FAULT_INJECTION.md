@@ -131,6 +131,20 @@ Important note: the current random implementation also randomly chooses a memory
 - Memory addresses are treated as **physical addresses** from gem5’s perspective.
 - Reads/writes use `System::physProxy`, so injection is *functional* and bypasses timing effects.
 
+Optional virtual-address support (PC-from-trace workflow):
+
+- If you want to target an address taken from the CPU trace (e.g., the printed PC like `0x107fc`), that address is often a **guest virtual address**.
+- This project adds an optional mode where `MemFaultInjector` can translate a virtual address to a physical address using the CPU MMU at injection time.
+  - CLI: pass `--is-vaddr` (and optionally `--tc-index 0`).
+  - Internally this uses `ThreadContext::getMMUPtr()->translateFunctional(..., BaseMMU::Execute)` and then injects via `physProxy` at the resolved paddr.
+
+Per-fault (precise campaign) control via fault file:
+
+- In a **precise** campaign, you can mix physical and virtual targets *in the same fault file* by prefixing the memory address token:
+  - `v0x107fc` → treat as virtual address (translate then inject)
+  - `0x80010000` → treat as physical address (default)
+  - `p0x80010000` → explicit physical (same as default)
+
 In practice this means:
 
 - There is no guest virtual-address translation involved (no page tables, no MMU).

@@ -51,6 +51,43 @@ from collections import Counter, defaultdict
 import attack_parser_correct as ap
 
 
+def build_gem5_debug_options(args, include_faulter=True):
+    """
+    Build gem5 debug CLI options from campaign args.
+
+    - Keeps existing Faulter tracing by default for campaign runs.
+    - If --debug is set, also enables Exec,-ExecKernel.
+    - If --gem5-debug-flags is set, appends those flags (e.g. TLBVerbose,MMU).
+    - If --gem5-debug-file is set, uses that filename.
+      Otherwise, when --debug is set, defaults to trace.
+    """
+    debug_flags = []
+
+    if include_faulter:
+        debug_flags.append("Faulter")
+
+    if getattr(args, "debug", False):
+        debug_flags.extend(["Exec", "-ExecKernel"])
+
+    extra_flags = getattr(args, "gem5_debug_flags", "")
+    if extra_flags:
+        debug_flags.append(extra_flags)
+
+    if not debug_flags:
+        return []
+
+    extra_gem5_opts = [f"--debug-flags={','.join(debug_flags)}"]
+
+    debug_file = getattr(args, "gem5_debug_file", "")
+    if not debug_file and getattr(args, "debug", False):
+        debug_file = "trace"
+
+    if debug_file:
+        extra_gem5_opts.append(f"--debug-file={debug_file}")
+
+    return extra_gem5_opts
+
+
 def run_gem5_subprocess(instance_args, instance_id, gem5_bin, script, script_args, outdir_base, timeout, golden_path, extra_gem5_opts=None, diffTrace=False):
     """
     Launches a gem5 subprocess and returns the result code, output, and elapsed time.
@@ -75,6 +112,15 @@ def run_gem5_subprocess(instance_args, instance_id, gem5_bin, script, script_arg
 
     instance_cmd_args = []
     for key, value in instance_args.items():
+        # argparse store_true flags must be passed as presence-only.
+        # Also skip None values entirely.
+        if value is None:
+            continue
+        if isinstance(value, bool):
+            if value:
+                instance_cmd_args.append(f"--{key.replace('_', '-')}")
+            continue
+
         instance_cmd_args.append(f"--{key.replace('_', '-')}")
         instance_cmd_args.append(str(value))
 
@@ -291,13 +337,9 @@ def run_random_campaign(args, gem5_bin, golden_time_seconds, golden_path, diffTr
     if hasattr(args, 'outdir'):
         script_args.extend(["--outdir", args.outdir])
 
-    extra_gem5_opts = ["--debug-flags=Faulter"]
-    if args.debug:
-        print("DO NOT USE DEBUG with random it will generate huge amount of logs: disabled be default") #TODO refactor warning
-        extra_gem5_opts = [
-            f"--debug-flags=Exec,-ExecKernel,Faulter",
-            f"--debug-file=trace",
-        ]
+    extra_gem5_opts = build_gem5_debug_options(args, include_faulter=True)
+    if args.debug and not args.gem5_debug_file:
+        print("Warning: --debug on random campaigns can generate very large logs.")
 
 
     # The static arguments for functools.partial
@@ -384,12 +426,7 @@ def golden_run(args, gem5_bin):
     cpu="TIMING"
 
     # gem5 binary options (must come before script path)
-    extra_gem5_opts = []
-    if args.debug :
-        extra_gem5_opts = [
-            f"--debug-flags=Exec,-ExecKernel,Faulter",
-            f"--debug-file=trace",
-        ]
+    extra_gem5_opts = build_gem5_debug_options(args, include_faulter=True)
 
     # script args (config script parameters)
     script_args = [
@@ -487,6 +524,13 @@ def run_precise_campaign(args, gem5_bin, golden_time_seconds, golden_path, diffT
             "num_bits": fault['num_bits'],
             "fault_type": "memory"
         }
+
+        # Per-fault vaddr support (from fault file): if the address token was
+        # prefixed with 'v', request vaddr->paddr translation for this fault.
+        if fault.get('mem_address_is_vaddr', False):
+            fault_args["is_vaddr"] = True
+            fault_args["tc_index"] = getattr(args, 'tc_index', 0)
+
         norm_fault_args = {k.replace('-', '_'): v for k, v in fault_args.items()}
         tasks.append((norm_fault_args, task_id))
         task_id += 1
@@ -518,10 +562,7 @@ def run_precise_campaign(args, gem5_bin, golden_time_seconds, golden_path, diffT
     if hasattr(args, 'outdir'):
         script_args.extend(["--outdir", args.outdir]) #Fixup for output directory
 
-    extra_gem5_opts = ["--debug-flags=Faulter"]
-    if args.debug:
-        extra_gem5_opts.append("--debug-flags=Exec,-ExecKernel")
-        extra_gem5_opts.append("--debug-file=trace")
+    extra_gem5_opts = build_gem5_debug_options(args, include_faulter=True)
 
     partial_run_gem5 = functools.partial(
         run_gem5_subprocess,
@@ -662,6 +703,9 @@ def main():
     # Golden baseline path
     parser.add_argument("--golden-outdir", type=str, help="Path to the golden run folder (must contain baseline.json)")
     parser.add_argument("--diff-trace", action="store_true", help="Used for (random) or (precise) needs --debug, generates diff between golden trace and run trace and saves it in run folder")
+
+    parser.add_argument("--gem5-debug-flags", type=str, default="", help="Comma-separated gem5 debug flags (e.g., TLBVerbose,MMU)")
+    parser.add_argument("--gem5-debug-file", type=str, default="", help="gem5 debug output filename (e.g., va2pa.log)")
 
     args = parser.parse_args()
 
