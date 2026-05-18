@@ -50,11 +50,8 @@ def main():
     parser.add_argument("--cpu", default="ATOMIC", choices=["ATOMIC", "TIMING"], help="CPU type for the boot run (default ATOMIC)")
     args = parser.parse_args()
 
-    #m5.options.outdir = args.outdir
-
     cpu_type = CPUTypes.ATOMIC if args.cpu.upper() == "ATOMIC" else CPUTypes.TIMING
 
-    # set gem5 outdir via environment (gem5 also supports --outdir arg)
     print("Booting Linux to create checkpoint...")
     board = make_board(cpu_type, kernel=args.kernel, diskimg=args.disk, opensbi=args.opensbi)
     sim = Simulator(board=board)

@@ -373,10 +373,7 @@ def ones_runs(mask: int, width: int) -> List[Tuple[int, int]]:
 
 
 def compute_byte_bit(pc: int, bit_start: int) -> Tuple[int, int]:
-    """Map an instruction-relative bit index to (byte_address, bit_in_byte).
-
-    Matches the addressing convention used in tooling/skipFinder_v1.py.
-    """
+    """Map an instruction-relative bit index to (byte_address, bit_in_byte)."""
     byte_addr = pc + (bit_start // 8)
     bit_in_byte = bit_start % 8
     return byte_addr, bit_in_byte
@@ -1748,7 +1745,6 @@ def main() -> None:
     if args.flip_max_bits < 0:
         raise SystemExit("--flip-max-bits must be >= 0")
 
-    # Compute dedup boolean
     dedup_pc_reg = (not args.no_dedup_pc_reg)
 
     text_map = build_text_map(args.elf)
@@ -1768,7 +1764,6 @@ def main() -> None:
         else:
             print(f"[debug] no translation entries detected in {tr_source}; physical_address will not be emitted")
 
-    # Dynamic metrics derived from trace only (generic): branch entropy and basic-block hotness.
     br_entropy = branch_entropy_map(trace1, text_map, min_samples=args.branch_entropy_min_samples)
     bb_idx, bb_freq = basic_block_hotness(evs1)
 
@@ -1870,7 +1865,6 @@ def main() -> None:
     if dedup_pc_reg:
         grouped = dedup_by_pc_reg(tick_level, keep_other_ticks=args.other_ticks)
 
-        # Now emit topk groups
         grouped = grouped[: args.topk]
 
         out_list = []
@@ -1915,7 +1909,6 @@ def main() -> None:
                     infos = flip_feasibility(ins.enc, ins.size, model=args.flip_model, k=args.flip_max_bits)
                     possible = [i for i in infos if i.get("possible")]
                     if possible:
-                        # Store a compact list of feasible transformations in JSON.
                         flip_meta = [
                             {
                                 "flip_kind": i.get("kind"),
@@ -2014,6 +2007,7 @@ def main() -> None:
                         ]
 
             pa = resolve_pa_for_pc_tick(c.pc, c.tick, tr_index) if has_translation else None
+
 
             out_obj = {
                 "candidate": cand_idx,

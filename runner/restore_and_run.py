@@ -64,8 +64,7 @@ def main():
     parser.add_argument("--kernel", required=True)
     parser.add_argument("--outdir", default="m5out", help="m5out directory for this run")
     parser.add_argument("--cpu", default="TIMING", choices=["TIMING", "ATOMIC"])
-    
-    # Register fault params (optional)
+
     parser.add_argument("--mode", type=int, default=0, help="Mode for FAULTER (0=random,1=precise etc.)")
     parser.add_argument("--num-faults", type=int, default=0)
     parser.add_argument("--first-delay", type=int, default=0)
@@ -76,8 +75,6 @@ def main():
     parser.add_argument("--num-bits", type=int, default=0)
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--no-fault", action="store_true", help="Run without attaching FaultInjector")
-    
-    # Memory fault params (optional)
     parser.add_argument("--fault-type", type=str, default="register", help="Type of fault: register or memory")
     parser.add_argument("--mem-target", type=str, default="0x0", help="Memory address for fault injection (hex)")
     parser.add_argument("--mem-addr-start", type=str, default=None, help="Start of memory address range for random mode (hex or decimal)")
@@ -102,11 +99,9 @@ def main():
     cpu_core = board.get_processor().get_cores()[0].get_simobject()
 
     if (not args.no_fault) and args.num_faults > 0:
-        # Determine fault type
         fault_type = getattr(args, 'fault_type', 'register')
-        
+
         if fault_type == "memory":
-            # Determine parameters based on mode
             mem_target_addr = 0
             mem_addr_start = 0
             mem_addr_end = 0
@@ -166,7 +161,6 @@ def main():
             print("[python] MemFaultInjector created and attached to board.")
         
         else:
-            # Create FaultInjector for register faults
             print("Creating FaultInjector (register) with params:", {
                 "mode": args.mode,
                 "num_faults": args.num_faults,
@@ -195,7 +189,6 @@ def main():
     else:
         print("[python] Running without fault injection.")
 
-    # Set global system pointer for memory fault injector before running
     if hasattr(m5, 'cvar') and hasattr(m5.cvar, 'g_memfault_system'):
         m5.cvar.g_memfault_system = board
 

@@ -144,7 +144,6 @@ def run_gem5_subprocess(instance_args, instance_id, gem5_bin, script, script_arg
         end_time = time.time()
         elapsed_time = end_time - start_time
 
-        # Save the combined stdout and stderr to the log file
         with open(log_file_path, "w") as f:
             f.write("--- STDOUT ---\n")
             f.write(result.stdout)
@@ -216,14 +215,12 @@ def genDiff(run_trace_dir, golden_dir):
     if not os.path.isfile(run_trace):
         raise FileNotFoundError(f"Run trace not found: {run_trace}")
 
-    # Read traces
     with open(golden_trace, "r", encoding="utf-8") as f:
         golden_raw = f.readlines()
 
     with open(run_trace, "r", encoding="utf-8") as f:
         run_raw = f.readlines()
 
-    # Split timestamps from content
     golden_ts, golden_body = zip(*(split_timestamp(l) for l in golden_raw)) if golden_raw else ([], [])
     run_ts, run_body = zip(*(split_timestamp(l) for l in run_raw)) if run_raw else ([], [])
 
@@ -249,16 +246,13 @@ def genDiff(run_trace_dir, golden_dir):
             for j in range(j1, j2):
                 diff_lines.append(f"+{run_ts[j]}{run_body[j]}")
 
-    # Write diff (only if differences exist)
     if len(diff_lines) > 2:
         with open(diff_path, "w", encoding="utf-8") as out:
             out.write("\n".join(diff_lines))
     else:
-        #TODO still need this ?
         with open(diff_path, "w", encoding="utf-8") as out:
             out.write("# No instruction differences (timestamps ignored)\n")
 
-    # Delete the run trace to save space
     os.remove(run_trace)
 
 
@@ -324,7 +318,6 @@ def run_random_campaign(args, gem5_bin, golden_time_seconds, golden_path, diffTr
     script_dir = os.path.dirname(os.path.abspath(__file__))
     script = os.path.join(script_dir, "restore_and_run.py")
 
-    # build the list of required script arguments
     script_args = [
         "--checkpoint-dir", args.checkpoint_dir,
         "--opensbi", args.opensbi,
@@ -333,7 +326,6 @@ def run_random_campaign(args, gem5_bin, golden_time_seconds, golden_path, diffTr
         "--cpu", args.cpu,
     ]
 
-    # Add optional arguments
     if hasattr(args, 'outdir'):
         script_args.extend(["--outdir", args.outdir])
 
@@ -341,8 +333,6 @@ def run_random_campaign(args, gem5_bin, golden_time_seconds, golden_path, diffTr
     if args.debug and not args.gem5_debug_file:
         print("Warning: --debug on random campaigns can generate very large logs.")
 
-
-    # The static arguments for functools.partial
     partial_run_gem5 = functools.partial(
         run_gem5_subprocess,
         gem5_bin=gem5_bin,
@@ -355,15 +345,11 @@ def run_random_campaign(args, gem5_bin, golden_time_seconds, golden_path, diffTr
         diffTrace=diffTrace,
     )
 
-    # Use a regular list to store the processed results
     processed_results = []
 
-    # Use pool.starmap to run the campaign in parallel
     with mp.Pool(processes=args.parallel) as pool:
-        # The result here is a list of tuples: [(code, elapsed, out), ...]
         raw_results = pool.starmap(partial_run_gem5, tasks)
 
-    # Process the raw results to build a structured output
     for i, result_tuple in enumerate(raw_results):
         code, elapsed, out = result_tuple
         processed_results.append({
@@ -371,18 +357,16 @@ def run_random_campaign(args, gem5_bin, golden_time_seconds, golden_path, diffTr
             "status": code,
             "elapsed_time_seconds": elapsed,
             "output_log": out,
-            "fault_args": tasks[i][0]  # Store the arguments used for this specific run
+            "fault_args": tasks[i][0]
         })
 
     return processed_results
 
 
 def prepare_boot(args,gem5_bin):
-    # resolve boot_and_ckpt.py path relative to this campaign manager
     script_dir = os.path.dirname(os.path.abspath(__file__))
     script = os.path.join(script_dir, "boot_and_ckpt.py")
 
-    # script_args for boot_and_ckpt.py
     script_args = [
         "--opensbi", args.opensbi,
         "--disk", args.disk,
@@ -390,13 +374,12 @@ def prepare_boot(args,gem5_bin):
         "--checkpoint-dir", args.checkpoint_dir,
     ]
 
-    instance_args = {}  # No dynamic args for this run
-    instance_id = 0 #single run id
+    instance_args = {}
+    instance_id = 0
     outdir_base = args.outdir
     timeout = None
     extra_gem5_opts = None
 
-    # Call run_gem5_subprocess
     code, elapsed, out = run_gem5_subprocess(
         instance_args, 
         instance_id, 
@@ -410,7 +393,6 @@ def prepare_boot(args,gem5_bin):
         diffTrace=False
     )
 
-    # Handle tuple return from parserAttack
     outcome = code[0] if isinstance(code, tuple) else code
     print(f"[prepare] code={outcome} elapsed={elapsed:.1f}s")
     return code, elapsed, out
@@ -420,32 +402,24 @@ def golden_run(args, gem5_bin):
     script_dir = os.path.dirname(os.path.abspath(__file__))
     script = os.path.join(script_dir, "restore_and_run.py")
 
-    # Debug trace output
-    debugFile = os.path.join(args.outdir, "trace") #TODO fix for others ( not needed)
+    cpu = "TIMING"
 
-    cpu="TIMING"
-
-    # gem5 binary options (must come before script path)
     extra_gem5_opts = build_gem5_debug_options(args, include_faulter=True)
 
-    # script args (config script parameters)
     script_args = [
         "--checkpoint-dir", args.checkpoint_dir,
         "--opensbi", args.opensbi,
         "--disk", args.disk,
         "--kernel", args.kernel,
         "--cpu", cpu,
-        "--no-fault",  # Explicitly disable fault injection for golden run
+        "--no-fault",  # golden run must not inject faults
     ]
 
-    # Run gem5 subprocess with binary opts placed correctly
-    # The new run_gem5_subprocess requires these arguments
-    instance_args = {}  # No dynamic args for this run
-    instance_id = 0  # We can use a single ID since it's a single run
+    instance_args = {}
+    instance_id = 0
     outdir_base = args.outdir
-    timeout = None # No timeout for golden run to ensure it completes
+    timeout = None  # no timeout: golden run must always complete
 
-    # The call to the updated run_gem5_subprocess
     code, elapsed, out = run_gem5_subprocess(
         instance_args,
         instance_id,
@@ -457,8 +431,7 @@ def golden_run(args, gem5_bin):
         extra_gem5_opts=extra_gem5_opts,
         golden_path="",
         diffTrace=False
-    )#Make sure to run with no diff
-    # Process the results
+    )
     print(f"[golden] code={code} elapsed={elapsed:.1f}s")
     return code, elapsed, out
 
@@ -479,21 +452,17 @@ def run_precise_campaign(args, gem5_bin, golden_time_seconds, golden_path, diffT
         print(f"Error: Fault list file not found at {fault_list_path}")
         return []
 
-    # Import the unified parser from attack_parser_correct
     from attack_parser_correct import parse_unified_fault_file
-    
-    # Parse faults (both register and memory)
+
     register_faults, memory_faults = parse_unified_fault_file(fault_list_path)
     
     if register_faults is None:
         print("Error parsing fault file")
         return []
-    
-    # Create tasks for each fault
+
     tasks = []
     task_id = 0
-    
-    # Process register faults
+
     for fault in register_faults:
         fault_args = {
             "mode": 1,  # Precise mode for register faults
@@ -509,8 +478,7 @@ def run_precise_campaign(args, gem5_bin, golden_time_seconds, golden_path, diffT
         norm_fault_args = {k.replace('-', '_'): v for k, v in fault_args.items()}
         tasks.append((norm_fault_args, task_id))
         task_id += 1
-    
-    # Process memory faults
+
     for fault in memory_faults:
         fault_args = {
             "mode": 1,  # Precise mode for memory faults
@@ -538,15 +506,8 @@ def run_precise_campaign(args, gem5_bin, golden_time_seconds, golden_path, diffT
     if not tasks:
         print("No valid tasks found in the fault list file. Exiting.")
         return []
-    
+
     print(f"\n [precise] Parsed {len(register_faults)} register faults and {len(memory_faults)} memory faults \n")
-
-    script_dir = os.path.dirname(os.path.abspath(__file__))
-    script = os.path.join(script_dir, "restore_and_run.py")
-
-    if not tasks:
-        print("No valid tasks found in the fault list file. Exiting.")
-        return []
 
     script_dir = os.path.dirname(os.path.abspath(__file__))
     script = os.path.join(script_dir, "restore_and_run.py")
@@ -560,7 +521,7 @@ def run_precise_campaign(args, gem5_bin, golden_time_seconds, golden_path, diffT
     ]
 
     if hasattr(args, 'outdir'):
-        script_args.extend(["--outdir", args.outdir]) #Fixup for output directory
+        script_args.extend(["--outdir", args.outdir])
 
     extra_gem5_opts = build_gem5_debug_options(args, include_faulter=True)
 
@@ -597,7 +558,6 @@ def extract_campaign_statistics(summary_path, outdir):
     """
     Extract statistics from a campaign_summary.json file and save them into statistics.json.
     """
-    # regex for parsing faults for random mode (as in precise I have the file ) but still needed
     FAULT_RE = re.compile(
     r"(\d+): board\.faulter: Injecting fault at tick (\d+): reg=([^ ]+) bit=(\d+) numBits=(\d+)"
     )
@@ -613,7 +573,7 @@ def extract_campaign_statistics(summary_path, outdir):
 
     for run in data:
         status = run.get("status")
-        if isinstance(status, list):  # random campaign format, TODO check for precise campaign
+        if isinstance(status, list):
             outcome = status[0]
         else:
             outcome = status
@@ -685,8 +645,8 @@ def main():
     # Precise mode argument
     parser.add_argument("--fault-list-file", type=str, help="Path to the fault list file for precise mode.")
     # campaign options
-    parser.add_argument("--num-sims", type=int, default=1)  # Nums of sims to run 
-    parser.add_argument("--parallel", type=int, default=1)  # Nums of sims to execute parallel
+    parser.add_argument("--num-sims", type=int, default=1)
+    parser.add_argument("--parallel", type=int, default=1)
     parser.add_argument("--num-faults", type=int, default=1)
     parser.add_argument("--first-delay", type=int, default=0)
     parser.add_argument("--tick-start", type=int, default=0)
@@ -709,7 +669,7 @@ def main():
 
     args = parser.parse_args()
 
-    if args.mode in ["random", "precise"]: #Need to create the folder only for the multi-run modes
+    if args.mode in ["random", "precise"]:
         os.makedirs(args.outdir_prefix, exist_ok=True)
 
     if args.mode == "prepare":
@@ -719,7 +679,6 @@ def main():
         sys.exit(0 if outcome == "SUCCESS" else 1)
 
     if args.mode == "golden":
-        # Golden run explicitly requested
         code, elapsed, out = golden_run(args, args.gem5)
         outcome = code[0] if isinstance(code, tuple) else code
         if outcome in ["NO_EFFECT", "HANG"]:
@@ -758,13 +717,11 @@ def main():
                 sys.exit(1)
             results = run_precise_campaign(args, args.gem5, golden_time, args.golden_outdir, args.diff_trace)
 
-        # write campaign summary
         summary_path = os.path.join(args.outdir_prefix, "campaign_summary.json")
         with open(summary_path, "w") as f:
             json.dump(results, f, indent=2)
         print(f"[manager] Campaign finished. Summary written to {summary_path}")
 
-        # Stats generation
         extract_campaign_statistics(summary_path, args.outdir_prefix)
 
 if __name__ == "__main__":

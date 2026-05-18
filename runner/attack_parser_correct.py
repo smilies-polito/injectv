@@ -1,26 +1,18 @@
 """
-Corrected attack parser with proper handling of terminal output.
-
-Improvements over original attack_parser.py:
-- Filters out boot-time cached messages (Jan 1 00:00:00 lines)
-- Searches for the LAST occurrence of countermeasure line (actual result, not boot message)
-- Uses line-by-line processing instead of substring search
-- Handles regex patterns properly with anchors
-- Returns more accurate classification
-- Supports both VerifyPIN v0 (decimal format) and v4 (hexadecimal with hardened booleans)
+Attack parser for VerifyPIN simulation outcomes.
 
 Outcomes: "SUCCESS", "CRASH", "NO_EFFECT", "TIMEOUT", "HANG"
 
 Hardened Boolean Values (VerifyPIN v4):
-- BOOL_TRUE = 0xAA (170 decimal, binary: 10101010)
-- BOOL_FALSE = 0x55 (85 decimal, binary: 01010101)
+- BOOL_TRUE = 0xAA (binary: 10101010)
+- BOOL_FALSE = 0x55 (binary: 01010101)
 """
 import re
 import os
 
 # Hardened boolean values for VerifyPIN v4
-BOOL_TRUE = 0xAA   # 170 in decimal
-BOOL_FALSE = 0x55  # 85 in decimal
+BOOL_TRUE = 0xAA
+BOOL_FALSE = 0x55
 
 
 def parse_authenticated_value(value_str):
@@ -79,7 +71,6 @@ def extract_countermeasure_line(content):
         if re.search(r'^\s*\[@\]\s*g_countermeasure', line):
             countermeasure_lines.append(line.strip())
     
-    # Return the LAST occurrence (most recent result)
     if countermeasure_lines:
         return countermeasure_lines[-1]
     
@@ -128,15 +119,6 @@ def classify_countermeasure_outcome(countermeasure_line):
     ptc_match = re.search(r'g_ptc\s*=\s*(-?\d+)', line)
     ptc = int(ptc_match.group(1)) if ptc_match else 0
     
-    # Classification logic (works for both v0 and v4):
-    # Pattern: cm_value - authenticated_is_true - ptc
-    # 0-False-0 -> NO_EFFECT (OTHER)
-    # 0-False-1 -> NO_EFFECT (OTHER)
-    # 0-False-2 -> NO_EFFECT (GOLDEN - run senza fault)
-    # 0-False-3 -> SUCCESS (reset counter tentativi)
-    # 0-True-x -> SUCCESS (autenticato senza attivare countermeasure)
-    # 1-True-x -> SUCCESS (fault rilevato)
-
     if cm_value == 1 and authenticated_is_true:
         return "SUCCESS", f"Fault detected (cm={cm_value}, auth={hex(authenticated_raw)}, ptc={ptc})"
 
@@ -158,7 +140,6 @@ def classify_countermeasure_outcome(countermeasure_line):
     if cm_value == 1 and not authenticated_is_true and ptc == 2:
         return "NO_EFFECT", f"GOLDEN/blocked authentication (cm={cm_value}, auth={hex(authenticated_raw)}, ptc={ptc})"
 
-    # Fallback for any unhandled combo
     return "UNKNOWN", f"Unexpected values (cm={cm_value}, auth={hex(authenticated_raw)}, ptc={ptc})"
 
 
@@ -217,12 +198,10 @@ def parserAttack_correct(run_outdir):
         "outcome_description": None,
         "crash_type": None,
     }
-    
-    # Find terminal file
+
     terminal_file = os.path.join(run_outdir, "board.platform.terminal")
-    
+
     if not os.path.exists(terminal_file):
-        # Try alternative names
         alternatives = ["system.terminal", "term.out", "console.log", "term0.out"]
         for alt_name in alternatives:
             alt_path = os.path.join(run_outdir, alt_name)
@@ -230,36 +209,31 @@ def parserAttack_correct(run_outdir):
                 terminal_file = alt_path
                 break
         else:
-            # No terminal file found at all
             info["outcome_description"] = "No terminal output file found"
             return "HANG", info
-    
+
     info["terminal_file"] = terminal_file
-    
-    # Read content
+
     try:
         with open(terminal_file, 'r', encoding='utf-8', errors='ignore') as f:
             content = f.read()
     except Exception as e:
         info["outcome_description"] = f"Error reading terminal file: {e}"
         return "HANG", info
-    
+
     if not content:
         info["outcome_description"] = "Terminal file is empty"
         return "HANG", info
-    
-    # Check for crashes first (high priority)
+
     is_crashed, crash_type = check_for_crash(content)
     if is_crashed:
         info["crash_type"] = crash_type
         info["outcome_description"] = f"Kernel crash detected: {crash_type}"
         return "CRASH", info
-    
-    # Extract countermeasure line
+
     cm_line = extract_countermeasure_line(content)
     info["countermeasure_line"] = cm_line
-    
-    # Classify based on countermeasure line
+
     if cm_line:
         outcome, description = classify_countermeasure_outcome(cm_line)
         info["outcome_description"] = description
@@ -292,7 +266,6 @@ def parserAttack(run_outdir):
     return outcome, info
 
 
-# Example usage and testing
 if __name__ == "__main__":
     # Test case 1: Normal success case
     print("\n=== Test 1: Fault detected successfully ===")
@@ -418,11 +391,9 @@ def parse_unified_fault_file(fault_file_path):
     for line_num, line in enumerate(lines, 1):
         line = line.strip()
         
-        # Skip empty lines and comments
         if not line or line.startswith('#'):
             continue
-        
-        # Check for memory fault marker
+
         is_memory = False
         if line.startswith('M'):
             is_memory = True
@@ -437,8 +408,6 @@ def parse_unified_fault_file(fault_file_path):
                 print(f"Warning: Line {line_num} has insufficient fields (need 7, got {len(parts)})")
                 continue
             
-            # Common parameters for both fault types
-            # Format: mode, first_delay, tick_start, delay, target, bit_index, num_bits
             fault = {
                 'mode': int(parts[0]),
                 'num_faults': 1,  # In precise mode, always 1 fault per line
