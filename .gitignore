@@ -1,4 +1,30 @@
+# Singularity images
 *.sif
+
+# Python
 bin/
 __pycache__/
 .cache/
+
+# IDE
+.vscode/
+
+# Disk images and compiled binaries (too large or not source)
+image/riscv_disk*
+image/verifypin_*
+image/vmlinux
+image/fw_jump.elf
+
+# gem5 generated files
+gem5/compile_commands.json
+
+# Simulation output
+test_run/
+m5out/
+
+# Preprocessing output
+ranked_CIP*.json
+candidateFaults_*
+
+# Archives
+*.7z
